@@ -5,8 +5,8 @@ Rodin Essential is a native hardware-control application for Xiaomi Rodin
 It combines an Android `NativeActivity`, a Flutter AOT interface, a Rust host
 runtime, and a separately privileged Rust daemon. The UI and hardware-control
 logic remain native/AOT. A small, framework-only DEX adapter provides the
-Quick Settings bypass tile and Android predictive Back callbacks; it contains
-no AndroidX, Compose or third-party managed libraries.
+Quick Settings bypass tile, Android predictive Back, Bluetooth audio and
+companion integration, and the Game Monitor accessibility service.
 
 The APK never runs as root, does not use the system UID, and does not request
 privileged Android permissions. Kernel and vendor controls are owned by the
