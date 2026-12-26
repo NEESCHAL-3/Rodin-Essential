@@ -25,7 +25,8 @@ echo
 echo "===== 1. FLUTTER ANALYZE ====="
 (
     cd "$UI"
-    flutter analyze
+    flutter pub get --enforce-lockfile
+    flutter analyze --no-pub
 )
 
 echo
@@ -83,12 +84,12 @@ export RUSTFLAGS="-L native=$ROOT/runtime/flutter-engine/prebuilt/android-arm64 
 
 (
     cd "$ROOT/runtime/host-rust"
-    cargo build --release --target aarch64-linux-android
+    cargo build --locked --release --target aarch64-linux-android
 )
 
 (
     cd "$ROOT/runtime/daemon-rust"
-    cargo build --release --target aarch64-linux-android
+    cargo build --locked --release --target aarch64-linux-android
 )
 
 HOST_SO="$CARGO_TARGET_DIR/aarch64-linux-android/release/librodin_essential_host.so"
