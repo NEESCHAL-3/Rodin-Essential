@@ -135,11 +135,12 @@ fn load_persisted_state() -> PersistedState {
 }
 
 pub(super) fn parse_persisted_state(raw: &str) -> PersistedState {
-    let mut state = PersistedState::default();
-
     // State written before GPU/CPU profile isolation did not carry this key.
     // Mark an existing file as legacy until the parser finds the new marker.
-    state.gpu_profile_cpu_isolated = 0;
+    let mut state = PersistedState {
+        gpu_profile_cpu_isolated: 0,
+        ..PersistedState::default()
+    };
 
     for line in raw.lines() {
         let line = line.trim();
@@ -390,16 +391,16 @@ pub(super) fn parse_persisted_state(raw: &str) -> PersistedState {
     if !matches!(state.display_temp, -1 | 1..=3) {
         state.display_temp = -1;
     }
-    if !matches!(state.sunlight, -1 | 0 | 1) {
+    if !matches!(state.sunlight, -1..=1) {
         state.sunlight = -1;
     }
-    if !matches!(state.silky, -1 | 0 | 1) {
+    if !matches!(state.silky, -1..=1) {
         state.silky = -1;
     }
-    if !matches!(state.video, -1 | 0 | 1) {
+    if !matches!(state.video, -1..=1) {
         state.video = -1;
     }
-    if !matches!(state.dolby, -1 | 0 | 1) {
+    if !matches!(state.dolby, -1..=1) {
         state.dolby = -1;
     }
 
@@ -436,8 +437,8 @@ pub(super) fn save_persisted_state(state: &PersistedState) -> Result<(), String>
     out.push_str(&format!("dolby={}\n", state.dolby));
     out.push_str(&format!("expert_gamut={}\n", state.expert_gamut));
 
-    for i in 0..8 {
-        out.push_str(&format!("expert_{}={}\n", i + 1, state.expert[i]));
+    for (index, value) in state.expert.iter().enumerate() {
+        out.push_str(&format!("expert_{}={}\n", index + 1, value));
     }
 
     out.push_str(&format!("perf={}\n", state.perf));

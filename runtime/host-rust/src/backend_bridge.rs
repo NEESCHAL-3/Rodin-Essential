@@ -730,9 +730,9 @@ fn refresh(cache: &Cache) -> Result<(), String> {
         map.get("cpu_online").map(|v| cpu_mask(v)).unwrap_or(0),
         Ordering::Release,
     );
-    for cpu in 0..8 {
+    for (cpu, frequency) in cache.cpu_freq_khz.iter().enumerate() {
         let key = format!("cpu{cpu}");
-        cache.cpu_freq_khz[cpu].store(parse_i64(map.get(&key)), Ordering::Release);
+        frequency.store(parse_i64(map.get(&key)), Ordering::Release);
     }
     cache.cpu_gov0.store(
         map.get("gov0").map(|v| cpu_gov_code(v)).unwrap_or(-1),
@@ -2087,11 +2087,11 @@ mod palette_tests {
         assert_eq!(cache.extended[94].load(Ordering::Acquire), 0);
         assert_eq!(cache.extended[96].load(Ordering::Acquire), 0);
         assert_eq!(cache.extended[104].load(Ordering::Acquire), 0);
-        for index in 82..=92 {
-            assert_eq!(cache.extended[index].load(Ordering::Acquire), -1);
+        for entry in &cache.extended[82..=92] {
+            assert_eq!(entry.load(Ordering::Acquire), -1);
         }
-        for index in 97..=103 {
-            assert_eq!(cache.extended[index].load(Ordering::Acquire), -1);
+        for entry in &cache.extended[97..=103] {
+            assert_eq!(entry.load(Ordering::Acquire), -1);
         }
     }
 }
