@@ -16,6 +16,13 @@ All notable changes are documented here.
   their certificate-bound SELinux inputs from the selected key, while the
   official module workflow keeps its release-certificate gate.
 
+### Fixed
+
+- Restore stock GPU behavior when Per-App Controls releases a temporary
+  override and no global GPU profile was selected.
+- Save symbolic charging modes using the same numeric profile applied by
+  the daemon.
+
 ## 1.18.5
 
 Codename: Aurora.
