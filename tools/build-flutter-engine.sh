@@ -13,6 +13,7 @@ RODIN_FLUTTER_BIN="$(readlink -f "$RODIN_FLUTTER_BIN")"
 RODIN_FLUTTER_ROOT="$(cd "$(dirname "$RODIN_FLUTTER_BIN")/.." && pwd)"
 RODIN_ENGINE_SRC="${RODIN_FLUTTER_ENGINE_SRC:-$RODIN_FLUTTER_ROOT/engine/src}"
 RODIN_ENGINE_OUT="$RODIN_ENGINE_SRC/out/android_release_arm64"
+RODIN_ENGINE_LIBRARY="$RODIN_ENGINE_OUT/lib.stripped/libflutter_engine.so"
 RODIN_PREBUILT="$RODIN_ROOT/runtime/flutter-engine/prebuilt/android-arm64"
 
 [ -x "$RODIN_ENGINE_SRC/flutter/tools/gn" ] || {
@@ -54,7 +55,7 @@ ninja -C "$RODIN_ENGINE_OUT" \
     flutter/shell/platform/embedder:flutter_engine_library
 
 for RODIN_ARTIFACT in \
-    "$RODIN_ENGINE_OUT/libflutter_engine.so" \
+    "$RODIN_ENGINE_LIBRARY" \
     "$RODIN_ENGINE_OUT/icudtl.dat" \
     "$RODIN_ENGINE_SRC/flutter/shell/platform/embedder/embedder.h"; do
     [ -f "$RODIN_ARTIFACT" ] || {
@@ -64,7 +65,7 @@ for RODIN_ARTIFACT in \
 done
 
 mkdir -p "$RODIN_PREBUILT" "$RODIN_ROOT/runtime/flutter-engine/include"
-install -m 0644 "$RODIN_ENGINE_OUT/libflutter_engine.so" "$RODIN_PREBUILT/libflutter_engine.so"
+install -m 0644 "$RODIN_ENGINE_LIBRARY" "$RODIN_PREBUILT/libflutter_engine.so"
 install -m 0644 "$RODIN_ENGINE_OUT/icudtl.dat" "$RODIN_PREBUILT/icudtl.dat"
 install -m 0644 \
     "$RODIN_ENGINE_SRC/flutter/shell/platform/embedder/embedder.h" \

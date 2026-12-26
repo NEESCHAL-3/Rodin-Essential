@@ -35,8 +35,10 @@ RODIN_FLUTTER_ENGINE_SRC="$engine_checkout/engine/src" ./tools/build-flutter-eng
 
 The repository's custom build compiles the upstream
 `flutter/shell/platform/embedder:flutter_engine_library` target for Android
-ARM64 with release settings. This revision has no Rodin engine source patch
-listed in the repository. The engine recipe and native host supply the
+ARM64 with release settings and stages the stripped library from
+`out/android_release_arm64/lib.stripped/`. The unstripped library stays in
+the engine build tree for debugging. This revision has no Rodin engine source
+patch listed in the repository. The engine recipe and native host supply the
 custom embedding.
 
 Local engine artifacts are deliberately ignored by Git:
