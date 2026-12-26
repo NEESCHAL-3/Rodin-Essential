@@ -15,8 +15,8 @@ jobs:
       run:
         working-directory: ui/flutter
     steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         with:
           flutter-version: '3.44.9'
           channel: stable
@@ -32,7 +32,7 @@ jobs:
     env:
       RUSTUP_TOOLCHAIN: '1.101.0'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Install the Rust toolchain
         run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component rustfmt --component clippy --target aarch64-linux-android
       - run: cargo fmt --all --check
@@ -55,14 +55,18 @@ jobs:
     name: Compile the restricted Android adapter
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '17.0.19+10'
       - name: Install Android platform and build-tools
-        run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+        run: |
+          rodin_sdk="$RUNNER_TEMP/rodin-android-sdk"
+          mkdir -p "$rodin_sdk"
+          cp -a "${ANDROID_HOME:?Android SDK required}/licenses" "$rodin_sdk/"
+          sdkmanager --sdk_root="$rodin_sdk" 'platforms;android-36' 'build-tools;36.0.0'
       - name: Compile Java and validate DEX classes and size
         run: |
-          export ANDROID_SDK_ROOT="${ANDROID_HOME:?Android SDK required}"
+          export ANDROID_SDK_ROOT="$RUNNER_TEMP/rodin-android-sdk"
           bash tools/compile-platform-bridge.sh "$RUNNER_TEMP/rodin-platform"
