@@ -1,4 +1,4 @@
-use crate::charging::{normalize_charging_profile, valid_charging_profile};
+use crate::charging::{normalize_charging_profile, parse_charging_profile, valid_charging_profile};
 use crate::cpu::valid_mi_thermal_config_mode;
 use crate::{app_runtime, bypass_policy};
 use std::fs;
@@ -520,9 +520,7 @@ where
 
 pub(super) fn record_successful_command(cmd: &str) -> Result<(), String> {
     if let Some(arg) = cmd.strip_prefix("SET charging ") {
-        let value = arg
-            .trim()
-            .parse::<i32>()
+        let value = parse_charging_profile(arg)
             .map_err(|_| "charging persistence parse failed".to_string())?;
         if !valid_charging_profile(value) {
             return Err("charging persistence profile invalid".into());

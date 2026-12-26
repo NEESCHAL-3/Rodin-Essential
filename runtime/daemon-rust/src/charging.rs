@@ -236,6 +236,14 @@ pub(super) fn configure_bypass(
     Ok(())
 }
 
+pub(super) fn parse_charging_profile(raw: &str) -> Result<i32, std::num::ParseIntError> {
+    match raw.trim() {
+        "standard" | "adaptive" => Ok(0),
+        "boost" => Ok(90),
+        numeric => numeric.parse(),
+    }
+}
+
 pub(super) fn valid_charging_profile(profile: i32) -> bool {
     matches!(profile, 0 | 25 | 33 | 65 | 85 | 90)
 }

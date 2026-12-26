@@ -160,6 +160,7 @@ fn bypass_readback_accepts_explicit_kernel_booleans_only() {
 use crate::charging::charging_profile_fcc_ua;
 use crate::charging::normalize_charging_profile;
 use crate::charging::normalize_reported_power_w;
+use crate::charging::parse_charging_profile;
 use crate::charging::valid_charging_profile;
 use crate::cpu::MI_THERMAL_NO_LIMITS_MODE;
 use crate::cpu::cpu_frequency_drift_status;
@@ -485,4 +486,21 @@ fn migrates_only_the_cpu_signature_written_by_legacy_gpu_profiles() {
     assert_eq!(custom.cpu0, "schedutil");
     assert_eq!(custom.cpu_min_freq0, 600);
     assert_eq!(custom.cpu_max_freq7, 2800);
+}
+#[test]
+fn charging_command_aliases_parse_as_their_persisted_numeric_profiles() {
+    for (argument, expected) in [
+        ("standard", 0),
+        (" adaptive ", 0),
+        ("boost", 90),
+        ("65", 65),
+    ] {
+        let value = parse_charging_profile(argument).unwrap();
+        assert_eq!(value, expected);
+        assert!(valid_charging_profile(value));
+    }
+    assert!(parse_charging_profile("unsupported").is_err());
+    assert!(!valid_charging_profile(
+        parse_charging_profile("8").unwrap()
+    ));
 }

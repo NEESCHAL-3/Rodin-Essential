@@ -1,6 +1,6 @@
 //! Parse and dispatch the daemon wire commands under the service gate.
 
-use crate::charging::{apply_charging_profile, configure_bypass};
+use crate::charging::{apply_charging_profile, configure_bypass, parse_charging_profile};
 use crate::cpu::{
     reset_cpu_cluster_freq_range, set_cpu_cluster_freq_range, set_cpu_cluster_max_freq,
     set_cpu_cluster_min_freq, set_cpu_core, set_cpu_governor, set_cpu_manual,
@@ -144,13 +144,9 @@ fn handle_enabled_command(line: &str) -> String {
     }
 
     let result: Result<(), String> = if let Some(arg) = cmd.strip_prefix("SET charging ") {
-        let value = match arg.trim() {
-            "standard" | "adaptive" => 0,
-            "boost" => 90,
-            raw => match raw.parse::<i32>() {
-                Ok(value) => value,
-                Err(_) => return "ERR invalid charging profile".into(),
-            },
+        let value = match parse_charging_profile(arg) {
+            Ok(value) => value,
+            Err(_) => return "ERR invalid charging profile".into(),
         };
         let bypass_enabled = persisted_state()
             .lock()
