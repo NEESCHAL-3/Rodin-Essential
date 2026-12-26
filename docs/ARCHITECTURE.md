@@ -65,8 +65,9 @@ and telemetry cache. Dart reads the cache and queues daemon operations through F
 The shell owns root paging, detail navigation and Back handling. Appearance,
 interaction settings, and reusable rendering components live in
 `appearance/`, `interaction/` and `widgets/`. Feature directories own their
-views and local presentation state. Pure formatting, native access, and
-file-backed models have explicit imports across those boundaries.
+views and local presentation state. The shell maps screen IDs to feature
+widgets. Features use shared widgets and backend interfaces without importing
+the shell. Native calls and snapshot decoding live in `backend/`.
 
 The hardware screens depend on small interfaces in
 `backend/feature_backends.dart`. Tests can pass a fake through a screen's

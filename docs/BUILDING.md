@@ -111,7 +111,10 @@ shared library additionally requires the NDK and the custom Flutter engine.
 
 Keep changes focused on a feature or runtime owner. When moving a widget,
 preserve its inputs and use the existing widget tests to verify layout and
-interaction. When moving a daemon write, trace its gate and per-domain lock
+interaction. Use the interfaces in `ui/flutter/lib/backend/feature_backends.dart`
+to supply feature-specific test doubles. Keep Dart native bindings, Rust host
+exports, and Java JNI descriptors in sync if a change spans those layers.
+When moving a daemon write, trace its gate and per-domain lock
 through command handling, restore and background policy. Update any source
 contracts that name the moved file. Run build-only packaging before asking for
 device verification.

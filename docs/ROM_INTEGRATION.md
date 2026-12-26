@@ -8,6 +8,12 @@ separate init service runs the hardware daemon as root under its own SELinux
 domain, so the finished ROM needs no Magisk, KernelSU, root prompt, or root
 manager.
 
+The application APK contains the Flutter AOT UI, the Rust NativeActivity
+host, and the restricted Android adapter. The integration starts
+`rodin_daemon` separately through `android/aosp/rodin_daemon.rc`. Native
+transport selection lives in `runtime/host-rust/src/backend_bridge.rs`, and
+daemon peer checks live in `runtime/daemon-rust/src/ipc.rs`.
+
 The template targets `/product` and Android's split product/vendor SELinux
 policy. It is a source-build integration, not a script for modifying a mounted
 dynamic partition on a running phone.

@@ -261,7 +261,7 @@ runtime/
   flutter-engine/       Embedder header and ignored pinned engine prebuilts
   host-rust/            NativeActivity, Flutter embedder, JNI, and IPC bridge
 tools/                  Engine, AOSP export, and module build scripts
-ui/flutter/lib/         Flutter startup, shell, feature views and native adapters
+ui/flutter/lib/         Flutter entry point, app shell, feature views and backend interfaces
 ```
 
 ## Documentation
