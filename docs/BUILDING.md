@@ -19,9 +19,10 @@ rustup target add aarch64-linux-android
 (cd ui/flutter && flutter pub get --enforce-lockfile)
 ```
 
-The custom embedder must use a Flutter engine built from the framework's pinned
-engine revision. If the engine checkout is not under the Flutter SDK, point the
-engine build script at it:
+The custom embedder uses the framework's pinned engine revision. Prepare the
+dependency-synced engine checkout using the
+[Flutter runtime instructions](FLUTTER_RUNTIME.md), then build from its
+`engine/src` directory.
 
 ```bash
 RODIN_FLUTTER_ENGINE_SRC=/absolute/path/to/engine/src \
@@ -127,7 +128,8 @@ Build verification additionally checks:
 - APK signature verification succeeds.
 - ZIP entries satisfy 16 KB page alignment.
 - Every native ELF LOAD segment has at least 16 KB alignment.
-- Every Dart FFI lookup resolves to an exported ARM64 host symbol.
+- The APK's ARM64 host library defines each Dart FFI lookup, JNI entry point
+  and the NativeActivity entry point in its dynamic symbol table.
 - Daemon and control binaries target ARM64 Android.
 - The packaged runtime stamp covers every Flutter asset and `icudtl.dat`, so
   application updates cannot reuse an incompatible extraction cache.

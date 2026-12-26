@@ -236,34 +236,7 @@ for RODIN_ELF in \
 done
 echo "16K_ELF_ALIGNMENT=PASS"
 
-python3 - "$HOST_SO" "$UI/lib" <<'PY'
-import re
-import subprocess
-import sys
-from pathlib import Path
-
-host, dart = sys.argv[1:]
-lookup = re.compile(r"'((?:rodin_backend|rodin_host)_[A-Za-z0-9_]+)'")
-required = {
-    name
-    for path in Path(dart).rglob("*.dart")
-    for name in lookup.findall(path.read_text(encoding="utf-8"))
-}
-if not required:
-    raise SystemExit("No Flutter native API lookups found")
-symbols = subprocess.check_output(["readelf", "-Ws", host], text=True)
-exported = set(
-    re.findall(
-        r"\b((?:rodin_backend|rodin_host)_[A-Za-z0-9_]+)\s*$",
-        symbols,
-        re.MULTILINE,
-    )
-)
-missing = sorted(required - exported)
-if missing:
-    raise SystemExit("Missing native API symbols: " + ", ".join(missing))
-print(f"NATIVE_API_PARITY=PASS ({len(required)} Dart lookups)")
-PY
+python3 "$ROOT/tools/check-native-exports.py" "$APK"
 
 if [ "${RODIN_BUILD_ONLY:-0}" = "1" ]; then
     echo
