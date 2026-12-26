@@ -62,10 +62,16 @@ jobs:
           java-version: '17.0.19+10'
       - name: Install Android platform and build-tools
         run: |
+          runner_sdk="${ANDROID_HOME:?Android SDK required}"
+          sdkmanager="$runner_sdk/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$sdkmanager" ]]; then
+            echo "::error::Android SDK command-line tools missing at $sdkmanager"
+            exit 1
+          fi
           rodin_sdk="$RUNNER_TEMP/rodin-android-sdk"
           mkdir -p "$rodin_sdk"
-          cp -a "${ANDROID_HOME:?Android SDK required}/licenses" "$rodin_sdk/"
-          sdkmanager --sdk_root="$rodin_sdk" 'platforms;android-36' 'build-tools;36.0.0'
+          cp -a "$runner_sdk/licenses" "$rodin_sdk/"
+          "$sdkmanager" --sdk_root="$rodin_sdk" 'platforms;android-36' 'build-tools;36.0.0'
       - name: Compile Java and validate DEX classes and size
         run: |
           export ANDROID_SDK_ROOT="$RUNNER_TEMP/rodin-android-sdk"
