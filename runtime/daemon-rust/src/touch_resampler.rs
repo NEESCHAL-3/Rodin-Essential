@@ -227,9 +227,7 @@ mod android {
 
     fn use_monotonic_event_clock(fd: RawFd) -> bool {
         let clock_id = CLOCK_MONOTONIC;
-        unsafe {
-            ioctl(fd, EVIOCSCLOCKID, &clock_id) == 0
-        }
+        unsafe { ioctl(fd, EVIOCSCLOCKID, &clock_id) == 0 }
     }
 
     fn sleep_until_ns(deadline: i64) {
@@ -463,7 +461,11 @@ mod android {
             let mut y = state.y;
             let source_delta = state.point_time_ns - state.previous_time_ns;
             let mut future_delta = now_ns - state.point_time_ns;
-            if source_delta > 0 && source_delta < 50_000_000 && future_delta > 0 && future_delta <= source_delta {
+            if source_delta > 0
+                && source_delta < 50_000_000
+                && future_delta > 0
+                && future_delta <= source_delta
+            {
                 future_delta = future_delta.min(source_delta);
                 x = x.saturating_add(
                     ((state.x - state.previous_x) as i64 * future_delta / source_delta) as i32,
@@ -503,17 +505,48 @@ mod android {
         #[test]
         fn synthesized_frame_restores_native_slot_after_marker() {
             let mut slots = [SlotState::default(); 10];
-            slots[1] = SlotState { active:true, x:10, y:20, point_time_ns:20, previous_time_ns:10,
-                previous_x:5, previous_y:20, ..SlotState::default() };
-            let path = std::env::temp_dir().join(format!("rodin-touch-frame-{}", std::process::id()));
+            slots[1] = SlotState {
+                active: true,
+                x: 10,
+                y: 20,
+                point_time_ns: 20,
+                previous_time_ns: 10,
+                previous_x: 5,
+                previous_y: 20,
+                ..SlotState::default()
+            };
+            let path =
+                std::env::temp_dir().join(format!("rodin-touch-frame-{}", std::process::id()));
             let mut output = File::create(&path).unwrap();
-            assert!(emit_interpolated(&mut output, &slots, 0, 25, (0,100), (0,100), ABS_MT_WIDTH_MAJOR, (0,10)));
+            assert!(emit_interpolated(
+                &mut output,
+                &slots,
+                0,
+                25,
+                (0, 100),
+                (0, 100),
+                ABS_MT_WIDTH_MAJOR,
+                (0, 10)
+            ));
             let data = fs::read(&path).unwrap();
             fs::remove_file(path).unwrap();
             let events: Vec<_> = parse_events(&data).collect();
             assert!(frame_is_injected(&events, ABS_MT_WIDTH_MAJOR));
-            assert_eq!((events[events.len()-2].code,events[events.len()-2].value),(ABS_MT_SLOT,0));
-            assert_eq!(events.iter().find(|e|e.code==ABS_MT_POSITION_Y).unwrap().value,20);
+            assert_eq!(
+                (
+                    events[events.len() - 2].code,
+                    events[events.len() - 2].value
+                ),
+                (ABS_MT_SLOT, 0)
+            );
+            assert_eq!(
+                events
+                    .iter()
+                    .find(|e| e.code == ABS_MT_POSITION_Y)
+                    .unwrap()
+                    .value,
+                20
+            );
         }
     }
 
@@ -585,9 +618,16 @@ mod android {
 
                     if !frame_is_injected(&frame, marker_code) {
                         let received = monotonic_ns();
-                        let stamp = event.time.sec.saturating_mul(1_000_000_000)
+                        let stamp = event
+                            .time
+                            .sec
+                            .saturating_mul(1_000_000_000)
                             .saturating_add(event.time.usec.saturating_mul(1000));
-                        let frame_ns = if event_clock && stamp > 0 && stamp <= received { stamp } else { received };
+                        let frame_ns = if event_clock && stamp > 0 && stamp <= received {
+                            stamp
+                        } else {
+                            received
+                        };
                         last_source_frame = frame_ns;
                         let was_active = slots.iter().any(|slot| slot.active);
                         let mut parsed_slot = current_slot;
@@ -603,7 +643,8 @@ mod android {
                                     parsed_slot = item.value as usize;
                                 }
                                 ABS_MT_TRACKING_ID => {
-                                    contact_changed[parsed_slot] |= slots[parsed_slot].tracking_id != item.value;
+                                    contact_changed[parsed_slot] |=
+                                        slots[parsed_slot].tracking_id != item.value;
                                     slots[parsed_slot].tracking_id = item.value;
                                     slots[parsed_slot].active = item.value >= 0;
                                 }
@@ -675,8 +716,14 @@ mod android {
                 observed_extra = 0;
             } else if now - window_start >= 250_000_000 {
                 let interval = now - window_start;
-                super::SOURCE_MEASURED_HZ_X10.store((physical * 10_000_000_000 / interval) as i32, Ordering::Release);
-                super::MEASURED_HZ_X10.store(((physical + observed_extra) * 10_000_000_000 / interval) as i32, Ordering::Release);
+                super::SOURCE_MEASURED_HZ_X10.store(
+                    (physical * 10_000_000_000 / interval) as i32,
+                    Ordering::Release,
+                );
+                super::MEASURED_HZ_X10.store(
+                    ((physical + observed_extra) * 10_000_000_000 / interval) as i32,
+                    Ordering::Release,
+                );
                 super::MEASUREMENT_ACTIVE.store(1, Ordering::Release);
                 window_start = now;
                 physical = 0;
@@ -684,7 +731,10 @@ mod android {
             }
             if session && now >= next_tick {
                 // Skip missed deadlines. Bursting old predictions adds latency and noise.
-                ideal_count = ideal_count.max(2 + ((now - session_start) as u64 * target as u64 / 1_000_000_000).saturating_sub(1));
+                ideal_count = ideal_count.max(
+                    2 + ((now - session_start) as u64 * target as u64 / 1_000_000_000)
+                        .saturating_sub(1),
+                );
                 if actual_count < ideal_count
                     && emit_interpolated(
                         &mut output,

@@ -1,4 +1,4 @@
-use super::run_process_with_timeout;
+use crate::system_io::run_process_with_timeout;
 use serde_json::json;
 use std::{fs, time::Duration};
 

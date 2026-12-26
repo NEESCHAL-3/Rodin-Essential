@@ -7,6 +7,8 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Condvar, Mutex, OnceLock, RwLock};
 
+// Acquire the gate before entering a service transition or a gated hardware
+// operation. Its write side serializes service ownership changes with the guards.
 pub(super) static GATE: RwLock<()> = RwLock::new(());
 static CONTROL: OnceLock<Mutex<Control>> = OnceLock::new();
 static WAKE: Condvar = Condvar::new();
@@ -34,7 +36,7 @@ struct Control {
 
 fn control() -> &'static Mutex<Control> {
     CONTROL.get_or_init(|| {
-        let raw = fs::read_to_string(super::state_dir().join("service.json"));
+        let raw = fs::read_to_string(crate::persistence::state_dir().join("service.json"));
         let parsed = raw
             .as_ref()
             .ok()
@@ -54,7 +56,7 @@ fn control() -> &'static Mutex<Control> {
         let configured = parsed
             .as_ref()
             .and_then(|v| v["configured"].as_bool())
-            .unwrap_or_else(|| super::state_file().exists());
+            .unwrap_or_else(|| crate::persistence::state_file().exists());
         let mut originals = parsed
             .as_ref()
             .and_then(|v| v["originals"].as_object().cloned())
@@ -76,7 +78,7 @@ fn control() -> &'static Mutex<Control> {
 }
 
 fn save(control: &Control) -> Result<(), String> {
-    let dir = super::state_dir();
+    let dir = crate::persistence::state_dir();
     fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     fs::set_permissions(dir, fs::Permissions::from_mode(0o700)).map_err(|e| e.to_string())?;
     let data = serde_json::json!({"enabled": control.enabled, "configured": control.configured, "originals": control.originals, "release_pending": control.release_pending});
@@ -263,8 +265,8 @@ fn reversible_path(path: &Path) -> bool {
                     | "bypass_charge"
             )
         )
-        && raw.as_ref() != super::MI_THERMAL_CPU_LIMITS
-        && raw.as_ref() != super::MTK_POWERHAL_CPU_FREQ
+        && raw.as_ref() != crate::cpu::MI_THERMAL_CPU_LIMITS
+        && raw.as_ref() != crate::cpu::MTK_POWERHAL_CPU_FREQ
 }
 
 pub(super) fn normalized_original(path: &Path, raw: &str) -> String {
@@ -344,8 +346,8 @@ mod tests {
         for path in [
             "/sys/block/zram0/reset",
             "/sys/block/zram0/compact",
-            super::super::MI_THERMAL_CPU_LIMITS,
-            super::super::MTK_POWERHAL_CPU_FREQ,
+            crate::cpu::MI_THERMAL_CPU_LIMITS,
+            crate::cpu::MTK_POWERHAL_CPU_FREQ,
         ] {
             assert!(!reversible_path(Path::new(path)));
         }

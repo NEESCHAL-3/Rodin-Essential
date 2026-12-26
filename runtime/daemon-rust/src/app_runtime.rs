@@ -3,14 +3,37 @@
 use super::app_controls::{
     App, Capabilities, Config, Control, Hardware, Ownership, Profile, Status, Target,
 };
-use super::*;
+use crate::cpu::{
+    apply_cluster_freq_controls, apply_saved_cpu_mask, cpu_available_frequencies,
+    cpu_freq_apply_lock, persisted_cpu_range, persisted_cpu_ranges_active, read_cpu_cluster_limit,
+    read_mi_thermal_config_mode, restore_cpu_thermal_mode_unlocked, set_cpu_cluster_freq_range,
+    set_cpu_governor, set_cpu_manual,
+};
+use crate::gpu::{
+    gpu_get_max_freq_mhz, gpu_get_min_freq_mhz, set_gpu_governor, set_gpu_max_freq,
+    set_gpu_min_freq, set_gpu_power_policy, set_gpu_uncap,
+};
+use crate::persistence::{PersistedState, mutate_persisted_state, persisted_state, state_dir};
+use crate::system_io::{read_trimmed, run_process_with_timeout};
+use crate::touch::{set_touch_profile, touch_panel_code};
+use crate::{apply_performance_profile, service_control, vendor_binder};
+
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
+use std::fs::{self, OpenOptions};
+use std::io::Write;
 #[cfg(target_os = "android")]
 use std::io::{BufRead, BufReader};
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+use std::path::Path;
+#[cfg(target_os = "android")]
+use std::process::{Command as ProcessCommand, Stdio};
+use std::sync::atomic::Ordering;
+use std::sync::{Mutex, OnceLock};
 use std::sync::{atomic::AtomicBool, mpsc};
+use std::time::{Duration, Instant};
 
 thread_local! { static TRANSIENT: Cell<bool> = const { Cell::new(false) }; }
 pub(super) fn transient_write() -> bool {
@@ -561,7 +584,10 @@ fn refresh_setting(
     value: Option<&str>,
 ) -> Result<String, String> {
     if !matches!(table, "system" | "secure")
-        || !matches!(key, "user_refresh_rate" | "miui_refresh_rate" | "is_smart_fps")
+        || !matches!(
+            key,
+            "user_refresh_rate" | "miui_refresh_rate" | "is_smart_fps"
+        )
     {
         return Err("invalid ROM refresh setting".into());
     }
@@ -586,7 +612,10 @@ fn capture_vendor_refresh(user: u32) -> Result<Value, String> {
             }
         }
     }
-    if entries.iter().any(|entry| entry["key"] == "miui_refresh_rate") {
+    if entries
+        .iter()
+        .any(|entry| entry["key"] == "miui_refresh_rate")
+    {
         let value = refresh_setting(user, "system", "get", "is_smart_fps", None)?;
         if matches!(value.as_str(), "0" | "1") {
             entries.push(json!({"table":"system","key":"is_smart_fps","value":value}));
@@ -657,10 +686,10 @@ pub(super) fn foreground() -> Result<Option<App>, String> {
     parse_foreground(&raw)
 }
 fn parse_foreground(raw: &str) -> Result<Option<App>, String> {
-    if raw
-        .lines()
-        .any(|line| line.split_whitespace().any(|token| matches!(token, "mSleeping=true" | "mShuttingDown=true")))
-    {
+    if raw.lines().any(|line| {
+        line.split_whitespace()
+            .any(|token| matches!(token, "mSleeping=true" | "mShuttingDown=true"))
+    }) {
         return Ok(None);
     }
     let top: Vec<_> = raw
@@ -814,7 +843,10 @@ pub(super) fn command(cmd: &str) -> Result<Value, String> {
         return Ok(status(&r));
     }
     if !RECOVERY_READY.load(Ordering::Acquire) {
-        return Err(r.error.clone().unwrap_or_else(|| "Per-App Controls is restoring the previous settings".into()));
+        return Err(r
+            .error
+            .clone()
+            .unwrap_or_else(|| "Per-App Controls is restoring the previous settings".into()));
     }
     let mut config = r.config.clone();
     if let Some(raw) = cmd.strip_prefix("SET app.profile ") {

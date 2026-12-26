@@ -127,11 +127,12 @@ struct AndroidPaletteIo {
 }
 
 fn command(args: &[&str]) -> Result<String, String> {
-    let output =
-        super::run_process_with_timeout("/system/bin/cmd", args, Duration::from_millis(1500))
-            .map_err(
-                |_| "palette_service_unavailable: Android command timed out or could not start",
-            )?;
+    let output = crate::system_io::run_process_with_timeout(
+        "/system/bin/cmd",
+        args,
+        Duration::from_millis(1500),
+    )
+    .map_err(|_| "palette_service_unavailable: Android command timed out or could not start")?;
     if !output.status.success() {
         return Err("palette_service_unavailable: Android denied the palette command".into());
     }
@@ -145,7 +146,7 @@ impl AndroidPaletteIo {
             .ok()
             .filter(|user| *user >= 0)
             .ok_or("palette_service_unavailable: cannot resolve the foreground Android user")?;
-        let output = super::run_process_with_timeout(
+        let output = crate::system_io::run_process_with_timeout(
             "/system/bin/getprop",
             &["ro.build.version.sdk"],
             Duration::from_millis(500),
@@ -745,15 +746,26 @@ fn restore_saved_palette(prefix: &str) -> Result<(), String> {
         };
         for (setting, field) in [(SETTING, "theme"), (CONTRAST, "contrast")] {
             let desired = if field == "theme" {
-                let current = command(&["settings", "--user", &user.to_string(), "get", "secure", SETTING])?;
+                let current = command(&[
+                    "settings",
+                    "--user",
+                    &user.to_string(),
+                    "get",
+                    "secure",
+                    SETTING,
+                ])?;
                 let mut merged = decode((current != "null").then_some(current.as_str()))?;
                 let baseline = decode(original[field].as_str())?;
                 for key in COLOR_KEYS {
                     merged.remove(key);
-                    if let Some(value) = baseline.get(key) { merged.insert(key.into(), value.clone()); }
+                    if let Some(value) = baseline.get(key) {
+                        merged.insert(key.into(), value.clone());
+                    }
                 }
                 Some(encode(&merged))
-            } else { original[field].as_str().map(str::to_string) };
+            } else {
+                original[field].as_str().map(str::to_string)
+            };
             match desired.as_deref() {
                 Some(value) => command(&[
                     "settings",

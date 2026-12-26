@@ -2,10 +2,18 @@
 //! Session locks use supported devfreq bounds, never voltage/force-OPP nodes.
 //! No saved maximum is replayed at boot. A write-ahead original is recovered
 //! on daemon restart; a kernel hang still requires external recovery.
-use super::*;
+use crate::persistence::state_dir;
+use crate::service_control;
+
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
+use std::fs::{self, OpenOptions};
+use std::io::Write;
+use std::os::unix::fs::OpenOptionsExt;
+use std::path::{Path, PathBuf};
+use std::sync::{Condvar, Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 const TRIAL_SECONDS: u64 = 30;
 #[derive(Clone, Copy, Debug, Ord, PartialOrd, Eq, PartialEq, Serialize, Deserialize)]
