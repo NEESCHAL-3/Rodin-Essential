@@ -30,39 +30,35 @@ the bundle or committed to the ROM source tree. The bundle contains only the
 public X.509 certificate required by SELinux policy generation.
 
 Android will not install an update signed by a different certificate. If a ROM
-previously shipped Rodin Essential with another key, keep that key or plan an
-explicit uninstall/data migration. Do not work around Android's signature
-check by automatically deleting the user's app data.
+previously shipped Rodin Essential with another key, keep that key or plan a
+separate migration with the device owner. The module installer leaves the
+existing application and its data in place when Android rejects a certificate
+mismatch.
 
-For compatibility with the public KernelSU Next/Magisk module, the ROM must
-ship the exact public-release signing identity. A ROM-owned/platform key is
-not interchangeable with that identity. The module can update a matching
-ROM-native installation and share its saved daemon controls; removing the
-module restores the ROM APK and init service. Differently signed native
-installations require an update from their ROM maintainer instead.
-
-The public signing identity changed at v1.18.4. Its fingerprint is in
-`android/package/release-cert.sha256`; do not mistake the old v1.18.3 identity
-for the current one. The private release key is not distributed to maintainers.
+A ROM-native installation can be updated through a root-manager module
+built with the same signing identity. Use your ROM key with the
+`--developer` module build to test this path. The official module requires
+the official release signer in `android/package/release-cert.sha256`.
+Removing a matching module restores the ROM APK and init service.
 
 ## 2. Export a self-contained bundle
 
-From the repository root:
+From the repository root, export `RODIN_KEYSTORE`, `RODIN_KEY_ALIAS`, and
+`RODIN_KEYSTORE_PASS` for the ROM key. Export `RODIN_KEY_PASS` if it differs
+from the store password. Load credentials from a local secret store or shell
+prompt and keep the keystore outside the source tree.
 
 ```bash
-RODIN_KEYSTORE=/absolute/path/rom-app.jks \
-RODIN_KEY_ALIAS=rodin-essential \
-RODIN_KEYSTORE_PASS='store-password' \
-RODIN_KEY_PASS='key-password' \
-  ./tools/export-aosp-bundle.sh
+./tools/export-aosp-bundle.sh
 ```
 
-All four signing variables are forwarded to the normal verified release build.
-The export stops if the key is missing, the APK is not signed, a binary is not
-ARM64, or the APK contains managed classes outside the approved framework
-adapters. In v1.18.5, `RodinActivity` and `BypassTileService` provide predictive
-Back and the Quick Settings tile. UI and hardware logic remain Flutter AOT/Rust;
-do not remove `classes.dex` or either manifest component from the release APK.
+The export verifies that the final APK signer matches the selected keystore
+certificate. It derives the SELinux PEM from the signed APK and checks that the
+PEM's SHA-256 fingerprint matches. The export also validates the linked ARM64
+binaries and the approved framework adapter classes. In v1.18.5,
+`RodinActivity` and `BypassTileService` provide predictive Back and the Quick
+Settings tile. UI and hardware logic remain Flutter AOT/Rust. Keep
+`classes.dex` and both manifest components in the presigned APK.
 
 The generated directory has this layout:
 
@@ -114,11 +110,7 @@ openssl x509 -in prebuilt/RodinEssential.x509.pem -noout -fingerprint -sha256
 The helper can build, verify, stage, and wire the bundle in one command:
 
 ```bash
-RODIN_KEYSTORE=/absolute/path/rom-app.jks \
-RODIN_KEY_ALIAS=rodin-essential \
-RODIN_KEYSTORE_PASS='store-password' \
-RODIN_KEY_PASS='key-password' \
-  ./tools/integrate-aosp-rom.sh /absolute/path/to/aosp \
+./tools/integrate-aosp-rom.sh /path/to/aosp \
     device/xiaomi/rodin/device.mk \
     device/xiaomi/rodin/BoardConfig.mk
 ```

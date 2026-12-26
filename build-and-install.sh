@@ -3,6 +3,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 UI="$ROOT/ui/flutter"
+source "$ROOT/tools/signing.sh"
 
 SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}"
 PKG="io.github.neeschal.rodinessential"
@@ -153,50 +154,43 @@ ANDROID_SDK_ROOT="$SDK" bash "$ROOT/tools/compile-platform-bridge.sh" "$STAGE"
 (cd "$STAGE/platform-dex" && zip -0 "$UNALIGNED" classes.dex >/dev/null)
 "$ZIPALIGN" -P 16 -f 4 "$UNALIGNED" "$ALIGNED"
 
-KS_PASS="${RODIN_KEYSTORE_PASS:-android}"
-KEY_PASS="${RODIN_KEY_PASS:-$KS_PASS}"
-KEYSTORE="${RODIN_KEYSTORE:-}"
-
-if [ -z "$KEYSTORE" ]; then
-    KEYSTORE="$ROOT/out/signing/rodin-essential-development.jks"
-    ALIAS="rodin-essential-development"
-    mkdir -p "$(dirname "$KEYSTORE")"
-    if [ ! -f "$KEYSTORE" ]; then
+if [ -z "${RODIN_KEYSTORE:-}" ]; then
+    RODIN_KEYSTORE="$ROOT/out/signing/rodin-essential-development.jks"
+    RODIN_KEY_ALIAS="rodin-essential-development"
+    export RODIN_KEYSTORE_PASS="${RODIN_KEYSTORE_PASS:-android}"
+    export RODIN_KEY_PASS="${RODIN_KEY_PASS:-$RODIN_KEYSTORE_PASS}"
+    (umask 077; mkdir -p "$(dirname "$RODIN_KEYSTORE")")
+    if [ ! -f "$RODIN_KEYSTORE" ]; then
+        (
+        umask 077
         keytool -genkeypair \
-            -keystore "$KEYSTORE" \
+            -keystore "$RODIN_KEYSTORE" \
             -storetype JKS \
-            -storepass "$KS_PASS" \
-            -keypass "$KEY_PASS" \
-            -alias "$ALIAS" \
+            -storepass:env RODIN_KEYSTORE_PASS \
+            -keypass:env RODIN_KEY_PASS \
+            -alias "$RODIN_KEY_ALIAS" \
             -keyalg RSA \
             -keysize 4096 \
             -validity 10000 \
             -dname "CN=Rodin Essential Development,O=Rodin Essential,C=NP" \
             >/dev/null 2>&1
+        )
     fi
-else
-    [ -f "$KEYSTORE" ] || {
-        echo "RODIN_KEYSTORE does not exist: $KEYSTORE" >&2
-        exit 1
-    }
-    ALIAS="${RODIN_KEY_ALIAS:-$(keytool -list -keystore "$KEYSTORE" -storepass "$KS_PASS" | sed -nE 's/^([^,]+), .*/\1/p' | head -1)}"
 fi
-
-[ -n "$ALIAS" ] || {
-    echo "Unable to determine the APK signing alias" >&2
-    exit 1
-}
+rodin_load_signing_key
+EXPECTED_CERT="$(rodin_key_fingerprint)"
 
 cp -a "$ALIGNED" "$APK"
 
 "$APKSIGNER" sign \
-    --ks "$KEYSTORE" \
-    --ks-key-alias "$ALIAS" \
-    --ks-pass "pass:$KS_PASS" \
-    --key-pass "pass:$KEY_PASS" \
+    --ks "$RODIN_KEYSTORE" \
+    --ks-key-alias "$RODIN_KEY_ALIAS" \
+    --ks-pass env:RODIN_KEYSTORE_PASS \
+    --key-pass env:RODIN_KEY_PASS \
     "$APK"
 
-"$APKSIGNER" verify --verbose "$APK" >/dev/null
+APK_CERT="$(rodin_apk_fingerprint "$APKSIGNER" "$APK")"
+rodin_require_fingerprint "$APK_CERT" "$EXPECTED_CERT" "APK and configured signing key do not match"
 echo "APK_SIGNATURE=PASS"
 
 echo

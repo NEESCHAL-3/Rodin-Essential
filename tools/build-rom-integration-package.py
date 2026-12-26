@@ -16,8 +16,10 @@ def write(path, content):
     path.write_text(content, encoding='utf-8', newline='\n')
 
 
-def build(module, output, apksigner):
+def build(module, output, apksigner, expected_certificate="official"):
     project = Path(__file__).resolve().parents[1]
+    if expected_certificate == "official":
+        expected_certificate = (project / 'android/package/release-cert.sha256').read_text().strip()
     stage = output / 'rom-integration'
     if stage.exists():
         raise ValueError('Output stage already exists; choose a new directory')
@@ -50,7 +52,8 @@ def build(module, output, apksigner):
     assert len(certificates) == 1, 'Expected one signing certificate'
     der = base64.b64decode(certificates[0])
     signer_hash = hashlib.sha256(der).hexdigest()
-    assert signer_hash == (project / 'android/package/release-cert.sha256').read_text().strip(), 'Unexpected signer'
+    if expected_certificate is not None:
+        assert signer_hash == expected_certificate, 'Unexpected signer'
     write(stage / 'policy/certificate.der.hex', der.hex() + '\n')
     write(stage / 'policy/product_mac_permissions.additions.xml',
           '<policy><signer signature="' + der.hex() + '"><package name="io.github.neeschal.rodinessential"><seinfo value="rodin_essential"/></package></signer></policy>\n')
@@ -113,5 +116,9 @@ if __name__ == '__main__':
     parser.add_argument('--module', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--apksigner', type=Path, required=True)
+    parser.add_argument('--developer', action='store_true',
+                        help='accept the module APK certificate and derive policy from it')
     args = parser.parse_args()
-    build(args.module, args.output, args.apksigner)
+    project = Path(__file__).resolve().parents[1]
+    expected = None if args.developer else "official"
+    build(args.module, args.output, args.apksigner, expected)

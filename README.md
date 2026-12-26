@@ -160,24 +160,15 @@ assets and ICU data. If no signing key is supplied, a stable development key is
 created once under the ignored `out/signing/` directory and reused by later
 local builds.
 
-For release signing, set:
-
-```bash
-RODIN_KEYSTORE=/absolute/path/release.jks \
-RODIN_KEY_ALIAS=release \
-RODIN_KEYSTORE_PASS='store-password' \
-RODIN_KEY_PASS='key-password' \
-RODIN_BUILD_ONLY=1 ./build-and-install.sh
-```
+For builds using your own key, load the local signing environment documented
+in [Building and verification](docs/BUILDING.md#signing).
 
 ## Export for an AOSP tree
 
+With that environment loaded for the ROM key, run:
+
 ```bash
-RODIN_KEYSTORE=/absolute/path/rom-app.jks \
-RODIN_KEY_ALIAS=rodin-essential \
-RODIN_KEYSTORE_PASS='store-password' \
-RODIN_KEY_PASS='key-password' \
-  ./tools/export-aosp-bundle.sh
+./tools/export-aosp-bundle.sh
 ```
 
 The generated `dist/aosp/RodinEssential-<timestamp>/` directory contains the
@@ -190,11 +181,7 @@ To build, stage, and wire the integration into an existing ROM source tree in
 one command, provide the Rodin product makefile and BoardConfig path:
 
 ```bash
-RODIN_KEYSTORE=/absolute/path/rom-app.jks \
-RODIN_KEY_ALIAS=rodin-essential \
-RODIN_KEYSTORE_PASS='store-password' \
-RODIN_KEY_PASS='key-password' \
-  ./tools/integrate-aosp-rom.sh /absolute/path/to/aosp \
+./tools/integrate-aosp-rom.sh /path/to/aosp \
     device/xiaomi/rodin/device.mk \
     device/xiaomi/rodin/BoardConfig.mk
 ```
@@ -206,15 +193,16 @@ Passing only the AOSP root keeps the previous stage-only behavior.
 
 ## KernelSU Next and Magisk module
 
-For an existing rooted ROM, build the combined application and daemon module:
+For a rooted ROM, load your local signing environment and build the developer
+module:
 
 ```bash
-RODIN_KEYSTORE=/absolute/path/release.jks \
-RODIN_KEY_ALIAS=release \
-RODIN_KEYSTORE_PASS='store-password' \
-RODIN_KEY_PASS='key-password' \
-  ./tools/build-kernelsu-next-module.sh
+./tools/build-kernelsu-next-module.sh --developer
 ```
+
+The ZIP and root-manager display name identify the developer build. The same
+command without `--developer` builds the official module and requires its
+pinned signing certificate.
 
 Install the ZIP from KernelSU Next Manager or the Magisk app while Android is
 running. The installer registers the bundled APK as an ordinary user app and
@@ -230,17 +218,13 @@ treating a root-only control-client ping as proof. The package uses `skip_mount`
 because it overlays no partition files, KernelSU does not require a metamodule.
 Recovery installation is not supported.
 
-Keep the signing key for every future module update. Android rejects an APK
-update signed by a different certificate. The first release after the signing
-identity reset includes a one-time migration for module installations: it tries
-a normal update first and only removes/reinstalls the user application when
-Android reports a certificate mismatch. Hardware profiles stored under
-`/data/adb/rodin-essential` remain intact, while application-local preferences
-reset once. Later releases signed by the retained key update normally.
+Keep the same key for every update. If Android rejects an update because the
+certificate differs, the installer leaves the existing app and its data in
+place.
 
 The same ZIP can also act as a temporary update layer over a ROM-native Rodin
 Essential installation when that ROM APK uses the same signing certificate as
-the release APK. The installer updates the app without clearing its data, the
+the module APK. The installer updates the app without clearing its data, the
 module daemon reuses `/data/system/rodin-essential`, and native init is stopped
 before the module daemon starts. Removing the module rolls the app back to the
 ROM copy and restarts the native service. A differently signed ROM build is

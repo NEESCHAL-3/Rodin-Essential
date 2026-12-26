@@ -12,6 +12,9 @@ All notable changes are documented here.
   responsibility. Separated host lifecycle, graphics, input, and framework JNI.
 - Separated Activity, foreground audio, and Bluetooth permission ownership.
   Added host and Android adapter CI checks and updated build documentation.
+- Made APK signing an explicit local build input. Developer module builds derive
+  their certificate-bound SELinux inputs from the selected key, while the
+  official module workflow keeps its release-certificate gate.
 
 ## 1.18.5
 

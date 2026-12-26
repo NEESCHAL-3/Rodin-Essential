@@ -2,6 +2,7 @@
 set -euo pipefail
 
 RODIN_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+source "$RODIN_ROOT/tools/signing.sh"
 RODIN_STAMP="$(date +%Y%m%d-%H%M%S)"
 RODIN_DESTINATION="${1:-$RODIN_ROOT/dist/aosp/RodinEssential-$RODIN_STAMP}"
 RODIN_BUILD_DIR="$RODIN_ROOT/out/aosp-export/$RODIN_STAMP/build"
@@ -11,15 +12,8 @@ RODIN_NDK_VERSION="$(find "$RODIN_SDK_ROOT/ndk" -mindepth 1 -maxdepth 1 \
     -type d -printf '%f\n' | sort -V | tail -1)"
 RODIN_STRIP="$RODIN_SDK_ROOT/ndk/$RODIN_NDK_VERSION/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
 
-[ -n "${RODIN_KEYSTORE:-}" ] || {
-    echo "RODIN_KEYSTORE is required for a reproducibly signed AOSP bundle." >&2
-    echo "ROM maintainers must keep the same private key for every update." >&2
-    exit 1
-}
-[ -f "$RODIN_KEYSTORE" ] || {
-    echo "RODIN_KEYSTORE does not exist: $RODIN_KEYSTORE" >&2
-    exit 1
-}
+rodin_load_signing_key
+RODIN_KEY_CERT_DIGEST="$(rodin_key_fingerprint)"
 
 for RODIN_TOOL in openssl readelf sha256sum unzip; do
     command -v "$RODIN_TOOL" >/dev/null 2>&1 || {
@@ -80,25 +74,19 @@ install -m 0755 "$RODIN_CTL" "$RODIN_DESTINATION/prebuilt/rodin_ctl"
 "$RODIN_STRIP" --strip-unneeded "$RODIN_DESTINATION/prebuilt/rodin_daemon"
 "$RODIN_STRIP" --strip-unneeded "$RODIN_DESTINATION/prebuilt/rodin_ctl"
 
-"$RODIN_APKSIGNER" verify --print-certs-pem "$RODIN_APK" 2>/dev/null \
+RODIN_EXPORTED_APK="$RODIN_DESTINATION/prebuilt/RodinEssential.apk"
+RODIN_APK_CERT_DIGEST="$(rodin_apk_fingerprint "$RODIN_APKSIGNER" "$RODIN_EXPORTED_APK")"
+rodin_require_fingerprint "$RODIN_APK_CERT_DIGEST" "$RODIN_KEY_CERT_DIGEST" \
+    "Exported APK and configured signing key do not match"
+
+"$RODIN_APKSIGNER" verify --print-certs-pem "$RODIN_EXPORTED_APK" \
     | sed -n '/-----BEGIN CERTIFICATE-----/,/-----END CERTIFICATE-----/p' \
     >"$RODIN_DESTINATION/prebuilt/RodinEssential.x509.pem"
-openssl x509 -in "$RODIN_DESTINATION/prebuilt/RodinEssential.x509.pem" \
-    -noout -subject >/dev/null
-RODIN_APK_CERT_DIGEST="$("$RODIN_APKSIGNER" verify --print-certs "$RODIN_APK" \
-    2>/dev/null | sed -n 's/^.*certificate SHA-256 digest: //p' | head -n 1 \
-    | tr '[:upper:]' '[:lower:]')"
 RODIN_PEM_CERT_DIGEST="$(openssl x509 \
     -in "$RODIN_DESTINATION/prebuilt/RodinEssential.x509.pem" -outform DER \
     | sha256sum | awk '{print $1}')"
-[[ "$RODIN_APK_CERT_DIGEST" =~ ^[0-9a-f]{64}$ ]] || {
-    echo "Unable to read the exported APK certificate" >&2
-    exit 1
-}
-[ "$RODIN_APK_CERT_DIGEST" = "$RODIN_PEM_CERT_DIGEST" ] || {
-    echo "Exported APK and SELinux public certificate do not match" >&2
-    exit 1
-}
+rodin_require_fingerprint "$RODIN_PEM_CERT_DIGEST" "$RODIN_APK_CERT_DIGEST" \
+    "Exported APK and SELinux public certificate do not match"
 openssl x509 -in "$RODIN_DESTINATION/prebuilt/RodinEssential.x509.pem" \
     -noout -subject -issuer -dates -fingerprint -sha256 \
     >"$RODIN_DESTINATION/SIGNING-CERTIFICATE.txt"

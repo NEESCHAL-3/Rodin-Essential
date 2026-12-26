@@ -2,23 +2,40 @@
 set -euo pipefail
 
 RODIN_PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+source "$RODIN_PROJECT_ROOT/tools/signing.sh"
 RODIN_MODULE_SOURCE="$RODIN_PROJECT_ROOT/android/kernelsu-next"
 RODIN_SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}"
+
+RODIN_ZIP_BASE="Rodin-Essential-KernelSU-Next-Magisk"
+RODIN_SIGNING_MODE=official
+if [ "$#" -eq 1 ] && [ "$1" = "--developer" ]; then
+    RODIN_SIGNING_MODE=developer
+    RODIN_ZIP_BASE="$RODIN_ZIP_BASE-Developer"
+elif [ "$#" -ne 0 ]; then
+    echo "Usage: $0 [--developer]" >&2
+    exit 2
+fi
+
+rodin_load_signing_key
+RODIN_KEY_CERT_DIGEST="$(rodin_key_fingerprint)"
+RODIN_EXPECTED_CERT_DIGEST="$RODIN_KEY_CERT_DIGEST"
+if [ "$RODIN_SIGNING_MODE" = official ]; then
+    RODIN_EXPECTED_CERT_DIGEST="$(tr -d '[:space:]:' \
+        <"$RODIN_PROJECT_ROOT/android/package/release-cert.sha256" \
+        | tr '[:upper:]' '[:lower:]')"
+    rodin_require_fingerprint "$RODIN_KEY_CERT_DIGEST" "$RODIN_EXPECTED_CERT_DIGEST" \
+        "Official release certificate mismatch"
+fi
+
 RODIN_STAMP="$(date +%Y%m%d-%H%M%S)"
 RODIN_BUILD_ROOT="$RODIN_PROJECT_ROOT/out/kernelsu-next/$RODIN_STAMP"
 RODIN_STAGE="$RODIN_BUILD_ROOT/module"
 RODIN_APP_BUILD="$RODIN_BUILD_ROOT/application"
 
 RODIN_VERSION="$(sed -n 's/^version=//p' "$RODIN_MODULE_SOURCE/module.prop")"
-RODIN_ZIP_NAME="Rodin-Essential-KernelSU-Next-Magisk-${RODIN_VERSION}.zip"
+RODIN_ZIP_NAME="$RODIN_ZIP_BASE-${RODIN_VERSION}.zip"
 RODIN_ZIP="$RODIN_BUILD_ROOT/$RODIN_ZIP_NAME"
-RODIN_STABLE_ZIP="$RODIN_PROJECT_ROOT/out/Rodin-Essential-KernelSU-Next-Magisk.zip"
-
-[ -n "${RODIN_KEYSTORE:-}" ] || {
-    echo "RODIN_KEYSTORE is required for a distributable root module." >&2
-    echo "Use one persistent signing key for every module update." >&2
-    exit 1
-}
+RODIN_STABLE_ZIP="$RODIN_PROJECT_ROOT/out/$RODIN_ZIP_BASE.zip"
 
 RODIN_NDK_VERSION="$(find "$RODIN_SDK_ROOT/ndk" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -V | tail -1)"
 RODIN_NDK="$RODIN_SDK_ROOT/ndk/$RODIN_NDK_VERSION"
@@ -44,6 +61,7 @@ mkdir -p "$RODIN_STAGE/bin" "$RODIN_STAGE/app"
 
 echo "===== RODIN ESSENTIAL — KERNELSU NEXT + MAGISK MODULE ====="
 echo "version=$RODIN_VERSION"
+echo "signing_mode=$RODIN_SIGNING_MODE"
 echo "ndk=$RODIN_NDK_VERSION"
 echo "output=$RODIN_ZIP"
 
@@ -63,6 +81,9 @@ for RODIN_ARTIFACT in "$RODIN_APK" "$RODIN_DAEMON" "$RODIN_CTL"; do
 done
 
 install -m 0644 "$RODIN_MODULE_SOURCE/module.prop" "$RODIN_STAGE/module.prop"
+if [ "$RODIN_SIGNING_MODE" = developer ]; then
+    sed -i 's/^name=.*/name=Rodin Essential (Developer Build)/' "$RODIN_STAGE/module.prop"
+fi
 install -m 0755 "$RODIN_MODULE_SOURCE/customize.sh" "$RODIN_STAGE/customize.sh"
 install -m 0755 "$RODIN_MODULE_SOURCE/service.sh" "$RODIN_STAGE/service.sh"
 install -m 0755 "$RODIN_MODULE_SOURCE/action.sh" "$RODIN_STAGE/action.sh"
@@ -142,24 +163,9 @@ RODIN_APK_VERSION_NAME="$(printf '%s\n' "$RODIN_APK_HEADER" | sed -n "s/^package
     exit 1
 }
 
-"$RODIN_APKSIGNER" verify --verbose "$RODIN_STAGE/app/RodinEssential.apk" >/dev/null
-RODIN_CERT_DIGEST="$("$RODIN_APKSIGNER" verify --print-certs \
-    "$RODIN_STAGE/app/RodinEssential.apk" \
-    | sed -n 's/^.*certificate SHA-256 digest: //p' | head -n 1 \
-    | tr '[:upper:]' '[:lower:]')"
-RODIN_EXPECTED_CERT_DIGEST="$(tr -d '[:space:]:' \
-    <"$RODIN_PROJECT_ROOT/android/package/release-cert.sha256" \
-    | tr '[:upper:]' '[:lower:]')"
-[[ "$RODIN_CERT_DIGEST" =~ ^[0-9a-f]{64}$ ]] || {
-    echo "Unable to read APK signing certificate" >&2
-    exit 1
-}
-[ "$RODIN_CERT_DIGEST" = "$RODIN_EXPECTED_CERT_DIGEST" ] || {
-    echo "Official release certificate mismatch" >&2
-    echo "expected=$RODIN_EXPECTED_CERT_DIGEST" >&2
-    echo "actual=$RODIN_CERT_DIGEST" >&2
-    exit 1
-}
+RODIN_CERT_DIGEST="$(rodin_apk_fingerprint "$RODIN_APKSIGNER" "$RODIN_STAGE/app/RodinEssential.apk")"
+rodin_require_fingerprint "$RODIN_CERT_DIGEST" "$RODIN_EXPECTED_CERT_DIGEST" \
+    "Module APK certificate does not match the $RODIN_SIGNING_MODE signing identity"
 "$RODIN_ZIPALIGN" -c -P 16 -v 4 "$RODIN_STAGE/app/RodinEssential.apk" >/dev/null
 ANDROID_SDK_ROOT="$RODIN_SDK_ROOT" bash "$RODIN_PROJECT_ROOT/tools/check-platform-dex.sh" "$RODIN_STAGE/app/RodinEssential.apk"
 

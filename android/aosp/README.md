@@ -24,6 +24,7 @@ For a checked-out ROM tree,
 `tools/integrate-aosp-rom.sh <aosp-root> <product-makefile> <boardconfig>` builds,
 stages, and idempotently wires the bundle under `vendor/rodin-essential`.
 Passing only `<aosp-root>` performs stage-only integration and prints the two
-required lines. Both helpers require the `RODIN_KEYSTORE`,
-`RODIN_KEY_ALIAS`, `RODIN_KEYSTORE_PASS`, and `RODIN_KEY_PASS` environment used
-for that ROM's future updates.
+required lines. Both helpers use `RODIN_KEYSTORE` and the credentials exported
+for that ROM's future updates. `RODIN_KEY_ALIAS` may be omitted when the
+keystore has a single private-key entry. Keep the passwords in a local secret
+store or shell environment.

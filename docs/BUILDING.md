@@ -57,25 +57,39 @@ should always use build-only mode or `tools/export-aosp-bundle.sh`.
 
 ## Signing
 
-An omitted `RODIN_KEYSTORE` creates a stable local development key at
-`out/signing/rodin-essential-development.jks`. The ignored key is generated
-once and reused so repeated local builds remain update-compatible. Nothing
-under `android/package` contains private signing material.
-
-Supply release credentials through environment variables:
+The APK signer is a build input. Keep the private keystore and any local
+credential configuration outside the checkout. Generate a persistent key for a
+new developer identity if you do not already have one.
 
 ```bash
-RODIN_KEYSTORE=/absolute/path/release.jks \
-RODIN_KEY_ALIAS=release \
-RODIN_KEYSTORE_PASS='store-password' \
-RODIN_KEY_PASS='key-password' \
+keytool -genkeypair -storetype PKCS12 -keystore /path/to/developer.p12 \
+    -alias rodin-developer -keyalg RSA -keysize 4096 -validity 10000
+```
+
+In a local shell, select the keystore and alias and load the passwords from a
+secret store or prompt. Export `RODIN_KEY_PASS` separately if the private key
+has a different password from the store. A keystore with a single private key
+entry can omit `RODIN_KEY_ALIAS`.
+
+```bash
+export RODIN_KEYSTORE=/path/to/developer.p12
+export RODIN_KEY_ALIAS=rodin-developer
+read -rs -p 'Keystore password: ' RODIN_KEYSTORE_PASS
+printf '\n'
+export RODIN_KEYSTORE_PASS
 RODIN_BUILD_ONLY=1 ./build-and-install.sh
 ```
 
-AOSP exports require an explicit persistent key. The imported APK remains
-presigned with that certificate, and the exported public PEM binds its exact
-package name to the dedicated `rodin_app` domain. The private key remains with
-the ROM maintainer.
+The APK build verifies the final signature and compares its single signing
+certificate to the SHA-256 fingerprint of the selected keystore certificate.
+If no key is configured for a standalone APK build, the script creates and
+reuses a key under the ignored `out/signing/` directory. Both distribution lanes
+require an explicitly configured persistent key.
+
+Keep the same key for future updates to a package. Android rejects a differently
+signed update. The module installer preserves the installed app and its data
+on a mismatch. An installation using a new identity requires a clean target
+or a separately planned data migration.
 
 ## Local checks
 
@@ -139,28 +153,19 @@ Build verification additionally checks:
 
 ## AOSP export
 
-```bash
-RODIN_KEYSTORE=/absolute/path/rom-app.jks \
-RODIN_KEY_ALIAS=rodin-essential \
-RODIN_KEYSTORE_PASS='store-password' \
-RODIN_KEY_PASS='key-password' \
-  ./tools/export-aosp-bundle.sh
-```
-
-The export fails rather than replacing an existing destination. Pass a new
-absolute or relative destination as its first argument when required.
-
-To build, stage, and wire the integration directly in an AOSP checkout:
+With the signing environment loaded for the target ROM, export the bundle or
+stage it directly into a ROM source tree.
 
 ```bash
-RODIN_KEYSTORE=/absolute/path/rom-app.jks \
-RODIN_KEY_ALIAS=rodin-essential \
-RODIN_KEYSTORE_PASS='store-password' \
-RODIN_KEY_PASS='key-password' \
-  ./tools/integrate-aosp-rom.sh /absolute/path/to/aosp \
+./tools/export-aosp-bundle.sh
+./tools/integrate-aosp-rom.sh /path/to/aosp \
     device/xiaomi/rodin/device.mk \
     device/xiaomi/rodin/BoardConfig.mk
 ```
+
+The exported APK stays presigned. The exporter compares the APK signer to the
+configured key and emits the matching public PEM for the package-scoped SELinux
+mapping. See [AOSP ROM integration](ROM_INTEGRATION.md) for the full workflow.
 
 The helper adds the exact product and BoardConfig includes idempotently and
 refuses files outside the selected tree. Pass only the AOSP root for stage-only
@@ -168,20 +173,27 @@ operation with no device-tree edits.
 
 ## KernelSU Next and Magisk module
 
+With your local signing environment loaded, build a developer module.
+
 ```bash
-RODIN_KEYSTORE=/absolute/path/release.jks \
-RODIN_KEY_ALIAS=release \
-RODIN_KEYSTORE_PASS='store-password' \
-RODIN_KEY_PASS='key-password' \
-  ./tools/build-kernelsu-next-module.sh
+./tools/build-kernelsu-next-module.sh --developer
 ```
 
-This builds the application and daemon together, then creates one ZIP for
-KernelSU Next Manager and the Magisk app. The build validates module metadata,
-shell syntax, the authenticated Unix/loopback IPC contract, the official APK signing
-certificate, package, version, platform DEX and 16 KB alignment, ARM64 daemon binaries,
-Android dynamic linker, archive contents, and checksum. It also rejects any
-SELinux patch payload or system overlay in the resulting ZIP.
+The archive name includes `Developer` and the root manager shows
+**Rodin Essential (Developer Build)**. The package and module IDs stay the
+same, including the daemon's state location. The developer build writes a
+separate convenience ZIP and leaves the official output path alone.
+
+The official release command is `./tools/build-kernelsu-next-module.sh` with
+no options. It requires the existing official signing key. The builder checks
+the configured key and the packaged APK against
+`android/package/release-cert.sha256`. This fingerprint belongs to the release
+workflow. Developers configure their own keys through the local environment.
+
+Both modes validate module metadata, shell syntax, the authenticated
+Unix/loopback IPC contract, the APK certificate, package and version, restricted
+DEX, 16 KiB alignment, ARM64 binaries, ELF interpreter, archive contents and
+checksums. Both reject SELinux patch payloads and system overlays.
 
 The module installs the bundled APK through Android's package manager as a
 normal user application. It does not mount an APK into a system partition, so
@@ -201,18 +213,6 @@ No partition file is replaced. Cross-signature native updates remain rejected
 because bypassing Android's package identity would either fail package scanning
 or require destructive app removal.
 
-The builder requires a persistent `RODIN_KEYSTORE`; it never creates a
-disposable module signing identity. Reuse the same key for all published module
-versions so Android can update the bundled application without removing user
-data. For the one signing-identity reset, the module installer first attempts a
-normal update. If Android reports `INSTALL_FAILED_UPDATE_INCOMPATIBLE` for a
-user-installed copy, it removes that package and installs the bundled APK while
-leaving `/data/adb/rodin-essential` untouched. This resets application-local
-preferences once. A cross-signed ROM-native system package is still rejected;
-only its ROM maintainer can replace it safely.
-
-Version 1.18.4 introduces the replacement signing identity. Its public fingerprint
-is recorded in `android/package/release-cert.sha256`. Keep the corresponding
-private keystore outside the repository and retain it for subsequent releases.
-The certificate subject retains its original development name; the fingerprint,
-not that display name, determines Android update compatibility.
+ROM-native and root-manager builds can share an update path when their APKs
+use the same certificate. For a developer-owned ROM and module, use the same
+developer key for both commands.
