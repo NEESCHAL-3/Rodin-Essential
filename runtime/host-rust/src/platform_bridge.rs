@@ -15,7 +15,10 @@ static BACK_EVENT: AtomicI32 = AtomicI32::new(0);
 static OPEN_BYPASS: AtomicI32 = AtomicI32::new(0);
 
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_io_github_neeschal_rodinessential_RodinActivity_nativeOpenBypassSettings(_: JNIEnv, _: JClass) {
+pub extern "system" fn Java_io_github_neeschal_rodinessential_RodinActivity_nativeOpenBypassSettings(
+    _: JNIEnv,
+    _: JClass,
+) {
     OPEN_BYPASS.store(1, Ordering::Release);
 }
 #[unsafe(no_mangle)]
@@ -30,11 +33,11 @@ static BACK_LISTENER: Mutex<Option<extern "C" fn(i32)>> = Mutex::new(None);
 pub extern "C" fn rodin_host_set_back_listener(listener: Option<extern "C" fn(i32)>) {
     *BACK_LISTENER.lock().unwrap() = listener;
     BACK_EVENT.store(0, Ordering::Release);
-    super::RODIN_BACK_PENDING.store(false, Ordering::Release);
+    crate::back_navigation::RODIN_BACK_PENDING.store(false, Ordering::Release);
 }
 
-pub fn init(activity: *mut super::ANativeActivity) {
-    let Some((vm, object, _)) = super::rodin_photo_vm_and_object(activity) else {
+pub fn init(activity: *mut crate::ffi::ANativeActivity) {
+    let Some((vm, object, _)) = crate::jni_activity::rodin_photo_vm_and_object(activity) else {
         return;
     };
     let reference = {
@@ -83,7 +86,7 @@ pub extern "system" fn Java_io_github_neeschal_rodinessential_RodinActivity_nati
     _: JNIEnv,
     _: JClass,
 ) -> jboolean {
-    super::RODIN_BACK_INTERCEPT.load(Ordering::Acquire) as jboolean
+    crate::back_navigation::RODIN_BACK_INTERCEPT.load(Ordering::Acquire) as jboolean
 }
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_io_github_neeschal_rodinessential_RodinActivity_nativeBack(
@@ -97,7 +100,7 @@ pub extern "system" fn Java_io_github_neeschal_rodinessential_RodinActivity_nati
         return;
     }
     if phase != 2 {
-        super::log_str(&format!(
+        crate::logging::log_str(&format!(
             "PLATFORM_BACK phase={phase} progress={progress} edge={edge}"
         ));
     }
@@ -110,20 +113,28 @@ pub extern "system" fn Java_io_github_neeschal_rodinessential_RodinActivity_nati
         return;
     }
     BACK_EVENT.store(packet, Ordering::Release);
-    if phase == 4 && super::RODIN_BACK_INTERCEPT.load(Ordering::Acquire) {
-        super::RODIN_BACK_PENDING.store(true, Ordering::Release);
+    if phase == 4 && crate::back_navigation::RODIN_BACK_INTERCEPT.load(Ordering::Acquire) {
+        crate::back_navigation::RODIN_BACK_PENDING.store(true, Ordering::Release);
     }
 }
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_io_github_neeschal_rodinessential_BypassTileService_nativeStart(_: JNIEnv, _: JClass) {
+pub extern "system" fn Java_io_github_neeschal_rodinessential_BypassTileService_nativeStart(
+    _: JNIEnv,
+    _: JClass,
+) {
     super::backend_bridge::rodin_backend_start();
 }
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_io_github_neeschal_rodinessential_BypassTileService_nativeSnapshot(_: JNIEnv, _: JClass) -> jint {
+pub extern "system" fn Java_io_github_neeschal_rodinessential_BypassTileService_nativeSnapshot(
+    _: JNIEnv,
+    _: JClass,
+) -> jint {
     use super::backend_bridge::*;
     let phase = rodin_backend_extended_get(120);
     let confirmed = super::bypass_tile::direct_power_confirmed(
-        phase, rodin_backend_extended_get(115), rodin_backend_get_usb_online(),
+        phase,
+        rodin_backend_extended_get(115),
+        rodin_backend_get_usb_online(),
         rodin_backend_get_battery_current_ua(),
     );
     i32::from(rodin_backend_ready() == 1)
@@ -132,16 +143,30 @@ pub extern "system" fn Java_io_github_neeschal_rodinessential_BypassTileService_
         | (i32::from(confirmed) << 3)
         | (i32::from(rodin_backend_get_charging_write_state() == 1) << 4)
         | (i32::from(rodin_backend_extended_get(116) == 1) << 5)
-        | (i32::from(rodin_backend_extended_get(121) > 0 || rodin_backend_get_charging_write_state() < 0 || phase == 5) << 6)
+        | (i32::from(
+            rodin_backend_extended_get(121) > 0
+                || rodin_backend_get_charging_write_state() < 0
+                || phase == 5,
+        ) << 6)
         | ((phase.clamp(0, 15)) << 7)
 }
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_io_github_neeschal_rodinessential_BypassTileService_nativeToggle(_: JNIEnv, _: JClass) -> jboolean {
+pub extern "system" fn Java_io_github_neeschal_rodinessential_BypassTileService_nativeToggle(
+    _: JNIEnv,
+    _: JClass,
+) -> jboolean {
     use super::backend_bridge::*;
-    if rodin_backend_ready() != 1 || rodin_backend_extended_get(112) != 1
-        || rodin_backend_extended_get(116) != 1 || rodin_backend_get_charging_write_state() == 1 { return 0; }
+    if rodin_backend_ready() != 1
+        || rodin_backend_extended_get(112) != 1
+        || rodin_backend_extended_get(116) != 1
+        || rodin_backend_get_charging_write_state() == 1
+    {
+        return 0;
+    }
     let saved = rodin_backend_extended_get(114);
-    if !matches!(saved, 0 | 1) { return 0; }
+    if !matches!(saved, 0 | 1) {
+        return 0;
+    }
     rodin_backend_set_bypass_charging(1 - saved) as jboolean
 }
 
@@ -255,19 +280,13 @@ pub extern "C" fn rodin_host_audio_refresh_device() -> i32 {
     result.unwrap_or(0)
 }
 
-
 #[unsafe(no_mangle)]
 pub extern "C" fn rodin_host_audio_request_apply_codec(
     codec_type: i32,
     sample_rate: i32,
     bits_per_sample: i32,
 ) -> i32 {
-    rodin_host_audio_request_apply_codec_with_quality(
-        codec_type,
-        sample_rate,
-        bits_per_sample,
-        -1,
-    )
+    rodin_host_audio_request_apply_codec_with_quality(codec_type, sample_rate, bits_per_sample, -1)
 }
 
 #[unsafe(no_mangle)]
@@ -327,12 +346,7 @@ pub extern "C" fn rodin_host_audio_cancel_pending_apply() -> i32 {
 
     let result = env.with_local_frame(16, |env| -> jni::errors::Result<i32> {
         let class = env.get_object_class(reference.as_obj())?;
-        let value = env.call_static_method(
-            class,
-            "audioCancelPendingCodecApply",
-            "()I",
-            &[],
-        )?;
+        let value = env.call_static_method(class, "audioCancelPendingCodecApply", "()I", &[])?;
         value.i()
     });
 
@@ -345,9 +359,7 @@ pub extern "C" fn rodin_host_audio_cancel_pending_apply() -> i32 {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rodin_host_audio_request_delete_profile(
-    connection_generation: i32,
-) -> i32 {
+pub extern "C" fn rodin_host_audio_request_delete_profile(connection_generation: i32) -> i32 {
     let Some(activity) = ACTIVITY.get() else {
         return 0;
     };
@@ -361,12 +373,14 @@ pub extern "C" fn rodin_host_audio_request_delete_profile(
 
     let result = env.with_local_frame(16, |env| -> jni::errors::Result<i32> {
         let class = env.get_object_class(reference.as_obj())?;
-        let address_value = env.call_static_method(
-            &class,
-            "audioConnectedDeviceAddress",
-            "()Ljava/lang/String;",
-            &[],
-        )?.l()?;
+        let address_value = env
+            .call_static_method(
+                &class,
+                "audioConnectedDeviceAddress",
+                "()Ljava/lang/String;",
+                &[],
+            )?
+            .l()?;
 
         if address_value.is_null() {
             return Ok(0);
@@ -424,12 +438,14 @@ pub extern "C" fn rodin_host_audio_request_set_auto_restore(
     let result = env.with_local_frame(16, |env| -> jni::errors::Result<i32> {
         let class = env.get_object_class(reference.as_obj())?;
 
-        let address_value = env.call_static_method(
-            &class,
-            "audioConnectedDeviceAddress",
-            "()Ljava/lang/String;",
-            &[],
-        )?.l()?;
+        let address_value = env
+            .call_static_method(
+                &class,
+                "audioConnectedDeviceAddress",
+                "()Ljava/lang/String;",
+                &[],
+            )?
+            .l()?;
 
         if address_value.is_null() {
             return Ok(0);
@@ -525,10 +541,7 @@ pub extern "C" fn rodin_host_audio_request_save_profile_with_quality(
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rodin_host_audio_apply_codec_result(
-    buffer: *mut u8,
-    capacity: usize,
-) -> i32 {
+pub extern "C" fn rodin_host_audio_apply_codec_result(buffer: *mut u8, capacity: usize) -> i32 {
     if buffer.is_null() || capacity == 0 || capacity > 4096 {
         return -1;
     }
@@ -587,10 +600,7 @@ pub extern "C" fn rodin_host_audio_apply_codec_result(
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rodin_host_audio_save_profile_result(
-    buffer: *mut u8,
-    capacity: usize,
-) -> i32 {
+pub extern "C" fn rodin_host_audio_save_profile_result(buffer: *mut u8, capacity: usize) -> i32 {
     if buffer.is_null() || capacity == 0 || capacity > 4096 {
         return -1;
     }
@@ -613,7 +623,12 @@ pub extern "C" fn rodin_host_audio_save_profile_result(
     let result = env.with_local_frame(16, |env| -> jni::errors::Result<String> {
         let class = env.get_object_class(reference.as_obj())?;
         let value = env
-            .call_static_method(class, "audioSaveDeviceProfileResult", "()Ljava/lang/String;", &[])?
+            .call_static_method(
+                class,
+                "audioSaveDeviceProfileResult",
+                "()Ljava/lang/String;",
+                &[],
+            )?
             .l()?;
 
         if value.is_null() {
@@ -649,75 +664,7 @@ pub extern "C" fn rodin_host_audio_save_profile_result(
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rodin_host_audio_auto_restore_result(
-    buffer: *mut u8,
-    capacity: usize,
-) -> i32 {
-    if buffer.is_null() || capacity == 0 || capacity > 4096 {
-        return -1;
-    }
-
-    unsafe {
-        *buffer = 0;
-    }
-
-    let Some(activity) = ACTIVITY.get() else {
-        return -1;
-    };
-    let guard = activity.lock().unwrap();
-    let Some((vm, reference)) = guard.as_ref() else {
-        return -1;
-    };
-    let Ok(mut env) = vm.attach_current_thread() else {
-        return -1;
-    };
-
-    let result = env.with_local_frame(16, |env| -> jni::errors::Result<String> {
-        let class = env.get_object_class(reference.as_obj())?;
-        let value = env.call_static_method(
-            class,
-            "audioAutoRestoreResult",
-            "()Ljava/lang/String;",
-            &[],
-        )?.l()?;
-
-        if value.is_null() {
-            return Ok(String::new());
-        }
-
-        let java_string = jni::objects::JString::from(value);
-        let text: String = env.get_string(&java_string)?.into();
-        Ok(text)
-    });
-
-    if env.exception_check().unwrap_or(false) {
-        let _ = env.exception_clear();
-        return -1;
-    }
-
-    let Ok(result) = result else {
-        return -1;
-    };
-
-    let bytes = result.as_bytes();
-
-    if bytes.len() >= capacity {
-        return -1;
-    }
-
-    unsafe {
-        std::ptr::copy_nonoverlapping(bytes.as_ptr(), buffer, bytes.len());
-        *buffer.add(bytes.len()) = 0;
-    }
-
-    bytes.len() as i32
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn rodin_host_audio_delete_profile_result(
-    buffer: *mut u8,
-    capacity: usize,
-) -> i32 {
+pub extern "C" fn rodin_host_audio_auto_restore_result(buffer: *mut u8, capacity: usize) -> i32 {
     if buffer.is_null() || capacity == 0 || capacity > 4096 {
         return -1;
     }
@@ -740,7 +687,7 @@ pub extern "C" fn rodin_host_audio_delete_profile_result(
     let result = env.with_local_frame(16, |env| -> jni::errors::Result<String> {
         let class = env.get_object_class(reference.as_obj())?;
         let value = env
-            .call_static_method(class, "audioDeleteDeviceProfileResult", "()Ljava/lang/String;", &[])?
+            .call_static_method(class, "audioAutoRestoreResult", "()Ljava/lang/String;", &[])?
             .l()?;
 
         if value.is_null() {
@@ -776,10 +723,71 @@ pub extern "C" fn rodin_host_audio_delete_profile_result(
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rodin_host_audio_saved_profile_result(
-    buffer: *mut u8,
-    capacity: usize,
-) -> i32 {
+pub extern "C" fn rodin_host_audio_delete_profile_result(buffer: *mut u8, capacity: usize) -> i32 {
+    if buffer.is_null() || capacity == 0 || capacity > 4096 {
+        return -1;
+    }
+
+    unsafe {
+        *buffer = 0;
+    }
+
+    let Some(activity) = ACTIVITY.get() else {
+        return -1;
+    };
+    let guard = activity.lock().unwrap();
+    let Some((vm, reference)) = guard.as_ref() else {
+        return -1;
+    };
+    let Ok(mut env) = vm.attach_current_thread() else {
+        return -1;
+    };
+
+    let result = env.with_local_frame(16, |env| -> jni::errors::Result<String> {
+        let class = env.get_object_class(reference.as_obj())?;
+        let value = env
+            .call_static_method(
+                class,
+                "audioDeleteDeviceProfileResult",
+                "()Ljava/lang/String;",
+                &[],
+            )?
+            .l()?;
+
+        if value.is_null() {
+            return Ok(String::new());
+        }
+
+        let java_string = jni::objects::JString::from(value);
+        let text: String = env.get_string(&java_string)?.into();
+        Ok(text)
+    });
+
+    if env.exception_check().unwrap_or(false) {
+        let _ = env.exception_clear();
+        return -1;
+    }
+
+    let Ok(result) = result else {
+        return -1;
+    };
+
+    let bytes = result.as_bytes();
+
+    if bytes.len() >= capacity {
+        return -1;
+    }
+
+    unsafe {
+        std::ptr::copy_nonoverlapping(bytes.as_ptr(), buffer, bytes.len());
+        *buffer.add(bytes.len()) = 0;
+    }
+
+    bytes.len() as i32
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rodin_host_audio_saved_profile_result(buffer: *mut u8, capacity: usize) -> i32 {
     if buffer.is_null() || capacity == 0 || capacity > 4096 {
         return -1;
     }
@@ -857,12 +865,7 @@ pub extern "C" fn rodin_host_audio_connection_generation() -> i32 {
 
     let result = env.with_local_frame(16, |env| -> jni::errors::Result<i32> {
         let class = env.get_object_class(reference.as_obj())?;
-        let value = env.call_static_method(
-            class,
-            "audioConnectionGeneration",
-            "()I",
-            &[],
-        )?;
+        let value = env.call_static_method(class, "audioConnectionGeneration", "()I", &[])?;
         value.i()
     });
 
@@ -889,12 +892,7 @@ pub extern "C" fn rodin_host_audio_request_saved_profile() -> i32 {
 
     let result = env.with_local_frame(16, |env| -> jni::errors::Result<i32> {
         let class = env.get_object_class(reference.as_obj())?;
-        let value = env.call_static_method(
-            class,
-            "audioRequestSavedProfile",
-            "()I",
-            &[],
-        )?;
+        let value = env.call_static_method(class, "audioRequestSavedProfile", "()I", &[])?;
         value.i()
     });
 
@@ -921,12 +919,7 @@ pub extern "C" fn rodin_host_audio_request_codec_diagnostic() -> i32 {
 
     let result = env.with_local_frame(16, |env| -> jni::errors::Result<i32> {
         let class = env.get_object_class(reference.as_obj())?;
-        let value = env.call_static_method(
-            class,
-            "audioRequestCodecDiagnostic",
-            "()I",
-            &[],
-        )?;
+        let value = env.call_static_method(class, "audioRequestCodecDiagnostic", "()I", &[])?;
         value.i()
     });
 
@@ -964,12 +957,14 @@ pub extern "C" fn rodin_host_audio_codec_diagnostic_result(
 
     let result = env.with_local_frame(16, |env| -> jni::errors::Result<String> {
         let class = env.get_object_class(reference.as_obj())?;
-        let value = env.call_static_method(
-            class,
-            "audioCodecDiagnosticResult",
-            "()Ljava/lang/String;",
-            &[],
-        )?.l()?;
+        let value = env
+            .call_static_method(
+                class,
+                "audioCodecDiagnosticResult",
+                "()Ljava/lang/String;",
+                &[],
+            )?
+            .l()?;
 
         if value.is_null() {
             return Ok(String::new());
@@ -1003,7 +998,6 @@ pub extern "C" fn rodin_host_audio_codec_diagnostic_result(
     bytes.len() as i32
 }
 
-
 #[unsafe(no_mangle)]
 pub extern "C" fn rodin_host_audio_request_companion_association() -> i32 {
     let Some(activity) = ACTIVITY.get() else {
@@ -1019,12 +1013,8 @@ pub extern "C" fn rodin_host_audio_request_companion_association() -> i32 {
 
     let result = env.with_local_frame(8, |env| -> jni::errors::Result<i32> {
         let class = env.get_object_class(reference.as_obj())?;
-        let value = env.call_static_method(
-            class,
-            "audioRequestCompanionAssociation",
-            "()I",
-            &[],
-        )?;
+        let value =
+            env.call_static_method(class, "audioRequestCompanionAssociation", "()I", &[])?;
         value.i()
     });
 
@@ -1051,12 +1041,9 @@ pub extern "C" fn rodin_host_audio_request_companion_status() -> i32 {
 
     let result = env.with_local_frame(8, |env| -> jni::errors::Result<i32> {
         let class = env.get_object_class(reference.as_obj())?;
-        let value = env.call_static_method(
-            class,
-            "audioRequestCompanionAssociationStatus",
-            "()I",
-            &[],
-        )?.i()?;
+        let value = env
+            .call_static_method(class, "audioRequestCompanionAssociationStatus", "()I", &[])?
+            .i()?;
         Ok(value)
     });
 
@@ -1094,12 +1081,14 @@ pub extern "C" fn rodin_host_audio_companion_status_result(
 
     let result = env.with_local_frame(16, |env| -> jni::errors::Result<String> {
         let class = env.get_object_class(reference.as_obj())?;
-        let value = env.call_static_method(
-            class,
-            "audioCompanionAssociationStatusResult",
-            "()Ljava/lang/String;",
-            &[],
-        )?.l()?;
+        let value = env
+            .call_static_method(
+                class,
+                "audioCompanionAssociationStatusResult",
+                "()Ljava/lang/String;",
+                &[],
+            )?
+            .l()?;
 
         if value.is_null() {
             return Ok(String::new());
@@ -1159,12 +1148,14 @@ pub extern "C" fn rodin_host_audio_companion_association_result(
 
     let result = env.with_local_frame(16, |env| -> jni::errors::Result<String> {
         let class = env.get_object_class(reference.as_obj())?;
-        let value = env.call_static_method(
-            class,
-            "audioCompanionAssociationResult",
-            "()Ljava/lang/String;",
-            &[],
-        )?.l()?;
+        let value = env
+            .call_static_method(
+                class,
+                "audioCompanionAssociationResult",
+                "()Ljava/lang/String;",
+                &[],
+            )?
+            .l()?;
 
         if value.is_null() {
             return Ok(String::new());
@@ -1291,21 +1282,35 @@ pub extern "C" fn rodin_host_open_game_monitor_access() -> i32 {
 
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_io_github_neeschal_rodinessential_GameMonitorService_sample(
-    mut env: JNIEnv, _: JClass, package: jni::objects::JString,
+    mut env: JNIEnv,
+    _: JClass,
+    package: jni::objects::JString,
 ) -> jni::sys::jstring {
-    let Ok(name) = env.get_string(&package) else { return std::ptr::null_mut() };
+    let Ok(name) = env.get_string(&package) else {
+        return std::ptr::null_mut();
+    };
     let name: String = name.into();
-    if name.is_empty() || name.len() > 255 || !name.bytes().all(|b| b.is_ascii_alphanumeric() || b"._".contains(&b)) {
+    if name.is_empty()
+        || name.len() > 255
+        || !name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"._".contains(&b))
+    {
         return std::ptr::null_mut();
     }
-    super::backend_bridge::request(&format!("GET game.monitor {name}")).ok()
-        .and_then(|s| env.new_string(s).ok()).map_or(std::ptr::null_mut(), |s| s.into_raw())
+    super::backend_bridge::request(&format!("GET game.monitor {name}"))
+        .ok()
+        .and_then(|s| env.new_string(s).ok())
+        .map_or(std::ptr::null_mut(), |s| s.into_raw())
 }
 
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_io_github_neeschal_rodinessential_GameMonitorService_focused(
-    env: JNIEnv, _: JClass,
+    env: JNIEnv,
+    _: JClass,
 ) -> jni::sys::jstring {
-    super::backend_bridge::request("GET game.focus").ok()
-        .and_then(|s| env.new_string(s).ok()).map_or(std::ptr::null_mut(), |s| s.into_raw())
+    super::backend_bridge::request("GET game.focus")
+        .ok()
+        .and_then(|s| env.new_string(s).ok())
+        .map_or(std::ptr::null_mut(), |s| s.into_raw())
 }

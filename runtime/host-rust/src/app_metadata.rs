@@ -1,4 +1,4 @@
-//! Native package labels for the installed-app chooser; no Java/DEX glue.
+//! Package labels and icons for the installed-app chooser through JNI.
 use jni::objects::{JObject, JString, JValue};
 use std::collections::BTreeMap;
 
@@ -23,9 +23,10 @@ pub unsafe extern "C" fn rodin_host_app_labels(
     if packages.len() > 4096 {
         return -1;
     }
-    let activity = super::RODIN_PHOTO_ACTIVITY.load(std::sync::atomic::Ordering::Acquire)
-        as *mut super::ANativeActivity;
-    let Some((vm, object, _)) = super::rodin_photo_vm_and_object(activity) else {
+    let activity = crate::jni_activity::RODIN_PHOTO_ACTIVITY
+        .load(std::sync::atomic::Ordering::Acquire)
+        as *mut crate::ffi::ANativeActivity;
+    let Some((vm, object, _)) = crate::jni_activity::rodin_photo_vm_and_object(activity) else {
         return -1;
     };
     let Ok(mut env) = vm.attach_current_thread() else {
@@ -110,9 +111,10 @@ pub unsafe extern "C" fn rodin_host_app_icons(
     if packages.len() > 40 {
         return -1;
     }
-    let activity = super::RODIN_PHOTO_ACTIVITY.load(std::sync::atomic::Ordering::Acquire)
-        as *mut super::ANativeActivity;
-    let Some((vm, object, _)) = super::rodin_photo_vm_and_object(activity) else {
+    let activity = crate::jni_activity::RODIN_PHOTO_ACTIVITY
+        .load(std::sync::atomic::Ordering::Acquire)
+        as *mut crate::ffi::ANativeActivity;
+    let Some((vm, object, _)) = crate::jni_activity::rodin_photo_vm_and_object(activity) else {
         return -1;
     };
     let Ok(mut env) = vm.attach_current_thread() else {

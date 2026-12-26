@@ -1,3 +1,7 @@
+//! Native Flutter embedder structure offsets and buffer writers.
+
+use core::ptr;
+
 pub const FLUTTER_RENDERER_CONFIG_SIZE: usize = 120;
 pub const OFF_RENDERER_TYPE: usize = 0;
 pub const OFF_RENDERER_OPENGL: usize = 8;
@@ -60,3 +64,49 @@ pub const OFF_PLATFORM_MESSAGE_CHANNEL: usize = 8;
 pub const OFF_PLATFORM_MESSAGE_MESSAGE: usize = 16;
 pub const OFF_PLATFORM_MESSAGE_MESSAGE_SIZE: usize = 24;
 pub const OFF_PLATFORM_MESSAGE_RESPONSE_HANDLE: usize = 32;
+
+pub(super) fn put_usize(buffer: &mut [u8], offset: usize, value: usize) {
+    if offset + core::mem::size_of::<usize>() <= buffer.len() {
+        unsafe {
+            ptr::write_unaligned(buffer.as_mut_ptr().add(offset).cast::<usize>(), value);
+        }
+    }
+}
+
+pub(super) fn put_i32(buffer: &mut [u8], offset: usize, value: i32) {
+    if offset + core::mem::size_of::<i32>() <= buffer.len() {
+        unsafe {
+            ptr::write_unaligned(buffer.as_mut_ptr().add(offset).cast::<i32>(), value);
+        }
+    }
+}
+
+pub(super) fn put_u64(buffer: &mut [u8], offset: usize, value: u64) {
+    if offset + core::mem::size_of::<u64>() <= buffer.len() {
+        unsafe {
+            ptr::write_unaligned(buffer.as_mut_ptr().add(offset).cast::<u64>(), value);
+        }
+    }
+}
+
+pub(super) fn put_i64(buffer: &mut [u8], offset: usize, value: i64) {
+    if offset + core::mem::size_of::<i64>() <= buffer.len() {
+        unsafe {
+            ptr::write_unaligned(buffer.as_mut_ptr().add(offset).cast::<i64>(), value);
+        }
+    }
+}
+
+pub(super) fn put_f64(buffer: &mut [u8], offset: usize, value: f64) {
+    if offset + core::mem::size_of::<f64>() <= buffer.len() {
+        unsafe {
+            ptr::write_unaligned(buffer.as_mut_ptr().add(offset).cast::<f64>(), value);
+        }
+    }
+}
+
+pub(super) fn put_bool(buffer: &mut [u8], offset: usize, value: bool) {
+    if offset < buffer.len() {
+        buffer[offset] = u8::from(value);
+    }
+}
