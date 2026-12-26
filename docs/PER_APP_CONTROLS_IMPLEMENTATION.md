@@ -1,8 +1,5 @@
 # Per-App Controls implementation
 
-Status: local development, not released. The daemon runtime and Hubs screen
-are implemented and installed on the development phone for testing.
-
 ## User-facing contract
 
 Location: Hubs → Performance → Per-App Controls.
@@ -48,6 +45,9 @@ Essential takes priority over every profile.
 - Recovery state that retains originals when restoration fails. It must not be
   shown as an active, successfully applied profile.
 
+`ui/flutter/lib/features/per_app/` owns presentation. `backend/per_app_backend.dart`
+owns the native exchange and metadata requests.
+
 `app_runtime.rs` supplies Android adapters, event-driven foreground detection,
 serialized transitions and a durable original-value recovery journal. Temporary
 overrides are kept out of saved global preferences. The foreground resolver
@@ -59,7 +59,7 @@ uses the focused activity summary, not the first floating/resumed window.
   No continuous activity-dump polling or repeated display preference writes.
 - Authenticated, bounded IPC owns profile storage and acknowledges runtime state.
 - Installed system/third-party apps use native PackageManager labels and actual
-  drawable icons without DEX. Icons are rasterized off the rendering isolate in
+  drawable icons through the Rust JNI metadata adapter. Icons are rasterized off the rendering isolate in
   bounded batches and cached across screen visits. System apps start hidden;
   the switch reveals them without deleting profiles or changing controls.
   The complete app list loads progressively as you scroll, with no Show More
@@ -90,41 +90,14 @@ uses the focused activity summary, not the first floating/resumed window.
 - ROM policy adds scoped package-service lookup and activity-log reading.
   Existing module daemon startup is reused; no extra privileged UI service.
 - Reset per app, reset all, and profile disable restore owned controls.
-  Switch notifications are not exposed in this development build.
 
-## Development verification
+## Testing
 
-94 daemon unit tests and 101 Flutter tests passed. Flutter analysis passed. The
-local APK passed signing, zero-DEX and
-16 KB alignment checks.
+Run the daemon and Flutter suites from [Building and verification](BUILDING.md)
+to exercise profile validation, recovery and the editor.
 
-The opt-in `tools/test-per-app-device.py --apply` test passed on the development
-Rodin: Settings profile activation, touch/GPU/CPU-range acknowledgement, unchanged
-CPU governor, conflicting-global-write rejection, force-closed UI, daemon restart
-and saved-profile recovery, launcher restoration, original thermal-mode recovery,
-active-profile reset, and preservation of saved global selections. It removes
-only its temporary profile and leaves Per-App Controls disabled afterwards.
-
-On the current development phone, the saved DevCheck CPU mask `249` was also
-verified: CPU1/CPU2 offline (`0,3-7`) while DevCheck is foreground, unchanged
-after force-closing Rodin Essential, and restored to `0-7` when leaving DevCheck.
-CPU hotplug skips redundant writes and retries only transient EBUSY failures
-twice (20/40 ms); permanent failures remain errors and trigger rollback.
-
-A full phone reboot, additional ROMs, ROM-native policy compilation against a
-target platform, and sustained multi-app/split-screen testing remain necessary
-before release. Daemon-restart testing is not a substitute for a reboot test.
-
-Fixed refresh choices request supported panel modes; they do not manufacture app
-FPS or guarantee that a ROM will ignore its own display safety/power constraints.
-Report unsupported or rejected requests instead of displaying false success.
-
-No version bump, release asset or remote publication is part of this stage.
-
-The October 8 regression also verified CPU core/range, GPU profile and touch
-driver acknowledgement, actual 60/90/120 Hz display modes during interaction
-in DevCheck, combined overrides, UI force-close independence and restoration
-of the original profiles, saved global preferences and ROM refresh settings.
-The adaptive-baseline regression confirmed adaptive → fixed app override →
-adaptive restoration, plus combined-profile recovery after daemon restart.
-These are development-phone results, not an all-ROM certification.
+On an authorized Rodin device with an active root-module backend and an empty,
+disabled profile store, run `python3 tools/test-per-app-device.py --apply`.
+The script creates a temporary Settings profile, exercises foreground
+transitions and daemon restart, then removes the profile and disables Per-App
+Controls. It requires ADB and privileged access to the module's control client.

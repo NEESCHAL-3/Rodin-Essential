@@ -2,6 +2,17 @@
 
 All notable changes are documented here.
 
+## Unreleased
+
+### Changed
+
+- Split Flutter screens and shared UI components into feature modules with
+  injectable native backend interfaces.
+- Organized daemon hardware controls, IPC, persistence, and restoration by
+  responsibility. Separated host lifecycle, graphics, input, and framework JNI.
+- Separated Activity, foreground audio, and Bluetooth permission ownership.
+  Added host and Android adapter CI checks and updated build documentation.
+
 ## 1.18.5
 
 Codename: Aurora.

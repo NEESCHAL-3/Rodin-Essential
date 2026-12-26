@@ -23,13 +23,19 @@ Rust rodin_daemon
 
 ### Android package
 
-`android/package/AndroidManifest.xml` declares `android.app.NativeActivity` and
-`android:hasCode="false"`. The APK contains no `classes.dex`; its executable
-payload is ARM64 native code:
+`android/package/AndroidManifest.xml` declares `.RodinActivity`, a
+`NativeActivity` subclass, with `android:hasCode="true"`. The package ships
+ARM64 libraries `librodin_essential_host.so`, `libflutter_engine.so`, and
+`libapp.so`, plus one restricted `classes.dex`. The platform adapter supplies
+activity callbacks, predictive Back, the bypass tile, Bluetooth codec and
+companion integration, and the Game Monitor accessibility service. Flutter AOT
+renders the app UI. The DEX verifier checks the class allowlist and a 96 KiB cap.
 
-- `librodin_essential_host.so`
-- `libflutter_engine.so`
-- `libapp.so`
+`RodinActivity` retains all JNI-facing method descriptors.
+`RodinAudioController` owns the activity's A2DP connection and pending codec
+and companion operations. `RodinBluetoothPermission` tracks the main-thread
+permission request and the generation read back by Dart. The existing audio
+companion service and restore controllers own background restoration.
 
 The APK uses a regular application UID. It has no shared UID, root launcher,
 privileged permission allowlist, or direct sysfs write path.
@@ -40,21 +46,35 @@ socket ownership; it does not turn the APK into a privileged or system app.
 
 ### Native host
 
-`runtime/host-rust` owns:
+In `runtime/host-rust/src`, `activity.rs` owns the lifetime of the boxed
+host state and the NativeActivity callback table. `engine.rs` starts Flutter
+and publishes window metrics, settings and lifecycle events. `assets.rs`
+handles runtime asset extraction. `egl.rs` owns contexts and surfaces,
+`vsync.rs` handles choreographer timing, and `input.rs` owns the looper and
+Flutter pointer events. `ffi.rs` and `flutter_layout.rs` contain the Android
+and Flutter ABI declarations and layout constants.
 
-- NativeActivity lifecycle, Android window, input queue, and back dispatch.
-- EGL/OpenGL/Skia Flutter embedder lifecycle and choreographer frame pacing.
-- JNI bridges for permissions, haptics, theme, and URL launch.
-- Nonblocking Dart FFI calls and cached daemon telemetry.
-- Command serialization over the daemon socket.
-
-Hardware I/O is never performed on Flutter's UI thread.
+`jni_activity.rs`, `back_navigation.rs`, `platform_bridge.rs`, and
+`app_metadata.rs` keep Android framework calls close to the C and JNI
+entry points. `backend_bridge.rs` manages the IPC client, command queue,
+and telemetry cache. Dart reads the cache and queues daemon operations through FFI.
 
 ### Flutter interface
 
-`ui/flutter` owns presentation and interaction state. It reads immutable cached
-snapshots and submits commands to the native backend. Temporary optimistic state
-is replaced by daemon readback as soon as the hardware transaction completes.
+`ui/flutter/lib/main.dart` starts the app and hands off to `app/rodin_app.dart`.
+The shell owns root paging, detail navigation and Back handling. Appearance,
+interaction settings, and reusable rendering components live in
+`appearance/`, `interaction/` and `widgets/`. Feature directories own their
+views and local presentation state. Pure formatting, native access, and
+file-backed models have explicit imports across those boundaries.
+
+The hardware screens depend on small interfaces in
+`backend/feature_backends.dart`. Tests can pass a fake through a screen's
+constructor. The production defaults resolve to the same `RodinBackend`
+cache, while Audio, Per-App Controls, Game Monitor, and subsystem trials
+also use their existing feature-specific adapters. The snapshot builder
+receives a read-only feed. Pending controls retain their existing optimistic
+feedback and settle from daemon readback.
 
 ### Privileged daemon
 
@@ -62,6 +82,24 @@ is replaced by daemon readback as soon as the hardware transaction completes.
 writes hardware nodes, calls vendor AIDL services, verifies readback where the
 driver exposes it, persists accepted settings, and reasserts settings when a
 vendor component rewrites them.
+
+In `runtime/daemon-rust/src`, `ipc.rs` owns transport and peer checks.
+`dispatch.rs` owns command parsing, response formatting, and service-gate
+acquisition. `service_lifecycle.rs` contains ownership capture and release.
+`telemetry.rs` assembles the existing wire snapshot, while `persistence.rs`
+owns the state schema, legacy migration, and file commit sequence.
+`background.rs` coordinates startup restoration and periodic guards.
+The CPU, GPU, touch, display, charging, and memory modules own hardware and
+verification logic. `profile.rs` coordinates GPU profile transactions, and
+`system_io.rs` supplies shared file readback and bounded process execution.
+The existing Per-App, System Colors, touch resampling, and memory clock
+modules retain control of their own transactions.
+
+The service gate brackets command dispatch and background operations.
+Service transitions take its write side. Hardware operations use the
+existing per-domain locks and persist only after the original readback
+requirements are met. The modules share the existing process-wide state and
+lock order so moving a control does not create a second hardware owner.
 
 Charging profiles use Rodin's kernel FCC and SIC interfaces directly. A
 power-supply uevent listener restores a fixed profile after a cable reconnect;
@@ -161,13 +199,15 @@ required by their requested GPU policy without stopping those global services.
 
 ## Build invariants
 
-Every release must satisfy:
+Every release must satisfy these checks.
 
-1. No DEX entries in the APK.
-2. `android:hasCode="false"` in the manifest.
+1. One root-level `classes.dex` within the adapter allowlist and size cap.
+2. `android:hasCode="true"` and the existing manifest component identities.
 3. ARM64-only native payload.
 4. 16 KB APK and ELF alignment.
-5. Flutter framework and engine revision compatibility.
-6. No UI-thread filesystem, Binder, socket, or daemon work.
-7. No root or privileged Android identity for the APK.
+5. Flutter framework and custom engine revision compatibility.
+6. Dart FFI lookups resolve to native exports.
+7. Ordinary Android application UID and a distinct privileged daemon.
 8. A dedicated SELinux daemon domain for AOSP integration.
+
+See [Building and verification](BUILDING.md) for the checks and their prerequisites.

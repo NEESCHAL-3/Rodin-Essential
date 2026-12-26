@@ -3,11 +3,6 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 UI="$ROOT/ui/flutter"
-MAIN="$UI/lib/main.dart"
-BACKEND_DART="$UI/lib/backend/rodin_backend.dart"
-HOST_LIB="$ROOT/runtime/host-rust/src/lib.rs"
-HOST_BRIDGE="$ROOT/runtime/host-rust/src/backend_bridge.rs"
-DAEMON_LIB="$ROOT/runtime/daemon-rust/src/lib.rs"
 
 SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}"
 PKG="io.github.neeschal.rodinessential"
@@ -101,7 +96,7 @@ DAEMON_BIN="$CARGO_TARGET_DIR/aarch64-linux-android/release/rodin_daemon"
 CTL_BIN="$CARGO_TARGET_DIR/aarch64-linux-android/release/rodin_ctl"
 
 echo
-echo "===== 5. PACKAGE ZERO-DEX / 16K APK ====="
+echo "===== 5. PACKAGE ARM64 / 16K APK WITH PLATFORM ADAPTER ====="
 STAGE="$OUT/stage"
 ASSETS="$STAGE/assets"
 LIBS="$STAGE/lib/arm64-v8a"
@@ -241,16 +236,21 @@ for RODIN_ELF in \
 done
 echo "16K_ELF_ALIGNMENT=PASS"
 
-python3 - "$HOST_SO" "$BACKEND_DART" <<'PY'
+python3 - "$HOST_SO" "$UI/lib" <<'PY'
 import re
 import subprocess
 import sys
+from pathlib import Path
 
 host, dart = sys.argv[1:]
-source = open(dart, encoding="utf-8").read()
-required = set(
-    re.findall(r"'((?:rodin_backend|rodin_host)_[A-Za-z0-9_]+)'", source)
-)
+lookup = re.compile(r"'((?:rodin_backend|rodin_host)_[A-Za-z0-9_]+)'")
+required = {
+    name
+    for path in Path(dart).rglob("*.dart")
+    for name in lookup.findall(path.read_text(encoding="utf-8"))
+}
+if not required:
+    raise SystemExit("No Flutter native API lookups found")
 symbols = subprocess.check_output(["readelf", "-Ws", host], text=True)
 exported = set(
     re.findall(

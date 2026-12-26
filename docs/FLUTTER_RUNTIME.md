@@ -20,7 +20,7 @@ runtime/flutter-engine/prebuilt/android-arm64/libflutter_engine.so
 runtime/flutter-engine/prebuilt/android-arm64/icudtl.dat
 ```
 
-An engine update is complete only after rebuilding the APK and validating zero
-DEX, ARM64 loading, 16 KB alignment, first frame, EGL lifecycle, input,
-choreographer pacing, foreground/background transitions, and all backend FFI
-entry points on Rodin hardware.
+An engine update is complete after rebuilding the APK and checking the
+allowlisted DEX, ARM64 loading, and 16 KB alignment. On Rodin hardware, verify
+first frame, EGL lifecycle, input, choreographer pacing, foreground and
+background transitions, and the backend FFI entry points.

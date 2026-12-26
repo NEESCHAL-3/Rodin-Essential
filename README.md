@@ -254,20 +254,20 @@ android/
   aosp/                 AOSP prebuilt, init, and SELinux integration template
   kernelsu-next/        KernelSU Next and Magisk module source
   package/              Manifest and Android resources
-  platform/             Minimal Android tile and Back callback adapters
+  platform/             Activity, Back, tile, Bluetooth and Game Monitor adapters
 docs/                   Architecture, build, and ROM maintainer documentation
 runtime/
   daemon-rust/          Privileged hardware backend and control client
   flutter-engine/       Embedder header and ignored pinned engine prebuilts
   host-rust/            NativeActivity, Flutter embedder, JNI, and IPC bridge
 tools/                  Engine, AOSP export, and module build scripts
-ui/flutter/             Flutter AOT interface
+ui/flutter/lib/         Flutter startup, shell, feature views and native adapters
 ```
 
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md)
-- [Building and verification](docs/BUILDING.md)
+- [Building, contributing and testing](docs/BUILDING.md)
 - [AOSP ROM integration](docs/ROM_INTEGRATION.md)
 - [Unpacked EROFS/ext4 ROM integration](docs/UNPACKED_ROM_PORTER_GUIDE.md): Rodin-only
   additions and a merge tool using the porter's own ROM policy.

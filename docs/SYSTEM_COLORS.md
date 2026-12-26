@@ -2,7 +2,9 @@
 
 System Colors is available under **Hubs → Display & Input**. It changes Android's
 Material You palette, not the panel's calibration and not Rodin's own app theme.
-The APK remains zero-DEX and runs with its ordinary application UID.
+The APK runs with its ordinary application UID. The palette interface uses
+Flutter AOT and the native backend. The APK also includes a restricted Android
+framework adapter for platform services.
 
 ## Using the feature
 

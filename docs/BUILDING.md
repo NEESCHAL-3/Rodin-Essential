@@ -3,12 +3,12 @@
 ## Host requirements
 
 - Linux x86_64
-- Flutter SDK on `PATH`
-- A matching Flutter engine checkout
-- Rust and the `aarch64-linux-android` target
-- Android SDK with platform 36, current build-tools, and an NDK
+- Flutter SDK on `PATH` (CI uses Flutter 3.44.9 and Dart 3.12.2)
+- A custom Flutter engine build from a dependency-synced checkout at the SDK engine revision
+- Rust (CI uses 1.101.0), rustfmt, Clippy, and the `aarch64-linux-android` target
+- Android SDK platform 36, build-tools with D8 and dexdump, and NDK r27 or newer
 - JDK 17 or newer
-- `ninja`, `readelf`, `file`, `zip`, and `unzip`
+- Python 3, `ninja`, `readelf`, `file`, `zip`, and `unzip`
 
 Set `ANDROID_SDK_ROOT` when the SDK is not at `$HOME/Android/Sdk`.
 
@@ -16,7 +16,7 @@ Set `ANDROID_SDK_ROOT` when the SDK is not at `$HOME/Android/Sdk`.
 
 ```bash
 rustup target add aarch64-linux-android
-flutter pub get --directory ui/flutter
+(cd ui/flutter && flutter pub get --enforce-lockfile)
 ```
 
 The custom embedder must use a Flutter engine built from the framework's pinned
@@ -78,32 +78,52 @@ the ROM maintainer.
 
 ## Local checks
 
-Run before committing:
+Start with the host checks used by [CI](../.github/workflows/checks.yml).
+These jobs require the SDKs for their own language. The Java job also uses
+Android SDK platform 36 and build-tools 36.0.0.
 
 ```bash
 cargo fmt --all --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test -p rodin-essential-daemon
-dart format --output=none --set-exit-if-changed ui/flutter/lib
-(cd ui/flutter && flutter analyze)
-bash -n build-and-install.sh
-bash -n tools/build-flutter-engine.sh
-bash -n tools/build-kernelsu-next-module.sh
-bash -n tools/export-aosp-bundle.sh
-bash -n tools/integrate-aosp-rom.sh
-./tools/test-kernelsu-watchdog-lock.sh
-./tools/test-root-module-contract.sh
-./tools/test-aosp-integration.sh
+cargo fmt --manifest-path tools/system-colors-host-tests/Cargo.toml --check
+cargo clippy --locked --workspace --all-targets
+cargo test --locked -p rodin-essential-daemon
+cargo test --locked --manifest-path tools/system-colors-host-tests/Cargo.toml
+cargo check --locked --workspace --all-targets --target aarch64-linux-android
+(cd ui/flutter && flutter pub get --enforce-lockfile)
+(cd ui/flutter && dart format --output=none --set-exit-if-changed lib test)
+(cd ui/flutter && flutter analyze --no-pub && flutter test --no-pub)
+git ls-files -z '*.sh' | xargs -0 -r -n 1 bash -n
+bash tools/test-release-sync.sh
+bash tools/test-kernelsu-watchdog-lock.sh
+bash tools/test-root-module-contract.sh
+bash tools/test-aosp-integration.sh
+python3 -m unittest discover -s tools/tests -v
+bash tools/compile-platform-bridge.sh out/platform-check
 git diff --check
 ```
 
-The NativeActivity host intentionally links Android system libraries and is not
-linked as a Linux test executable. `build-and-install.sh` cross-compiles it with
-the Android NDK and verifies the resulting ARM64 shared object.
+Clippy reports existing lint findings for review. The daemon's host tests run
+against Linux fixtures. The standalone Cargo harness exercises host cache and
+tile logic without linking Android libraries. The ARM64 check type-checks the
+target-specific Rust code using the Rust target libraries. Building the host
+shared library additionally requires the NDK and the custom Flutter engine.
+
+Keep changes focused on a feature or runtime owner. When moving a widget,
+preserve its inputs and use the existing widget tests to verify layout and
+interaction. When moving a daemon write, trace its gate and per-domain lock
+through command handling, restore and background policy. Update any source
+contracts that name the moved file. Run build-only packaging before asking for
+device verification.
+
+Full APK packaging uses the NDK, the engine and ICU artifacts, and a signing
+key. AOSP policy validation additionally uses the target ROM's policy with
+`RODIN_PLAT_SEPOLICY_CIL`. Device-only checks cover startup, rendering, input,
+Bluetooth, daemon control and real readback. Run them on a supported Rodin
+with the intended deployment mode. See [AOSP ROM integration](ROM_INTEGRATION.md).
 
 Build verification additionally checks:
 
-- `classes*.dex` is absent.
+- Exactly one `classes.dex` contains the allowlisted platform classes within 96 KiB.
 - APK signature verification succeeds.
 - ZIP entries satisfy 16 KB page alignment.
 - Every native ELF LOAD segment has at least 16 KB alignment.
@@ -154,7 +174,7 @@ RODIN_KEY_PASS='key-password' \
 This builds the application and daemon together, then creates one ZIP for
 KernelSU Next Manager and the Magisk app. The build validates module metadata,
 shell syntax, the authenticated Unix/loopback IPC contract, the official APK signing
-certificate, package/version/zero-DEX/16 KB alignment, ARM64 daemon binaries,
+certificate, package, version, platform DEX and 16 KB alignment, ARM64 daemon binaries,
 Android dynamic linker, archive contents, and checksum. It also rejects any
 SELinux patch payload or system overlay in the resulting ZIP.
 
