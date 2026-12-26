@@ -22,6 +22,8 @@ All notable changes are documented here.
   override and no global GPU profile was selected.
 - Save symbolic charging modes using the same numeric profile applied by
   the daemon.
+- Enforce the ROM integration package's certificate check in optimized
+  Python runs.
 
 ## 1.18.5
 

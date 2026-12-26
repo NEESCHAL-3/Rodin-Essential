@@ -26,7 +26,8 @@ def build(module, output, apksigner, expected_certificate="official"):
     stage.mkdir(parents=True)
     payload = {}
     with zipfile.ZipFile(module) as archive:
-        assert archive.testzip() is None
+        if (corrupt_entry := archive.testzip()) is not None:
+            raise ValueError(f'Corrupt module entry: {corrupt_entry}')
         prop = archive.read('module.prop').decode()
         version = re.search(r'^version=v(\d+\.\d+\.\d+)$', prop, re.M)[1]
         code = int(re.search(r'^versionCode=(\d+)$', prop, re.M)[1])
@@ -49,11 +50,12 @@ def build(module, output, apksigner, expected_certificate="official"):
                    check=True, env=environment)
     result = subprocess.run([str(apksigner), 'verify', '--print-certs-pem', str(apk)], check=True, capture_output=True, text=True)
     certificates = re.findall(r'-----BEGIN CERTIFICATE-----\s*(.*?)\s*-----END CERTIFICATE-----', result.stdout, re.S)
-    assert len(certificates) == 1, 'Expected one signing certificate'
+    if len(certificates) != 1:
+        raise ValueError('Expected one signing certificate')
     der = base64.b64decode(certificates[0])
     signer_hash = hashlib.sha256(der).hexdigest()
-    if expected_certificate is not None:
-        assert signer_hash == expected_certificate, 'Unexpected signer'
+    if expected_certificate is not None and signer_hash != expected_certificate:
+        raise ValueError('Unexpected signer')
     write(stage / 'policy/certificate.der.hex', der.hex() + '\n')
     write(stage / 'policy/product_mac_permissions.additions.xml',
           '<policy><signer signature="' + der.hex() + '"><package name="io.github.neeschal.rodinessential"><seinfo value="rodin_essential"/></package></signer></policy>\n')
@@ -119,6 +121,5 @@ if __name__ == '__main__':
     parser.add_argument('--developer', action='store_true',
                         help='accept the module APK certificate and derive policy from it')
     args = parser.parse_args()
-    project = Path(__file__).resolve().parents[1]
     expected = None if args.developer else "official"
     build(args.module, args.output, args.apksigner, expected)
