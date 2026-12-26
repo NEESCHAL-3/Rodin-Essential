@@ -160,9 +160,11 @@ only as a fallback on ports that omit the AIDL service.
   vendor event descriptor and retain the direct-device fallback; ROM-native
   integration uses its dedicated input-device label directly.
 
-The ROM-native path does not trace or inspect the touch HAL and therefore does
-not require `SYS_PTRACE`, `DAC_OVERRIDE`, or `DAC_READ_SEARCH`. Raw input access
-remains restricted to the dedicated daemon domain.
+The ROM-native 1000 Hz output path uses direct input access under the dedicated
+daemon domain. Native 240/480 Hz timing still uses the vendor THP block and
+requires scoped `SYS_PTRACE` and `DAC_OVERRIDE` access on the compatible Xiaomi
+stack. The template omits `DAC_READ_SEARCH`. See the target platform review in
+[ROM integration](ROM_INTEGRATION.md#native-touch-policy-and-required-platform-review).
 
 ## Performance ownership
 
