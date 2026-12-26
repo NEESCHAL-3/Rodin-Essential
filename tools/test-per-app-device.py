@@ -93,6 +93,9 @@ def main():
         after = preferences()
         for key in ("touch", "perf", "gpu_min_freq_mhz", "gpu_max_freq_mhz", "gpu_governor", "cpu_min_freq0", "cpu_max_freq0", "cpu0"):
             assert after[key] == before[key], f"Global preference changed: {key}: {before[key]} -> {after[key]}"
+        restored = dict(field.split("=", 1) for field in ctl("GET snapshot").split(";") if "=" in field)
+        if before["perf"] == "-1":
+            assert restored["perf"] == "-1", "Recovery published an explicit GPU profile for an unset preference"
         assert shell("cat /sys/devices/system/cpu/cpufreq/policy0/scaling_governor", root=True) == governor
         assert shell("cat /sys/devices/virtual/thermal/thermal_message/sconfig", root=True) == thermal_before, "Original thermal mode was not restored"
         print("Saved global preferences and governor preserved", flush=True)

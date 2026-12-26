@@ -214,6 +214,24 @@ pub fn apply_performance_profile(profile: i32) -> Result<(), String> {
         return Err("invalid performance profile".into());
     }
 
+    apply_profile(profile, profile)
+}
+
+fn recovery_hardware_profile(saved: i32) -> i32 {
+    // An unset selection still needs to release the temporary GPU controls.
+    // Apply the existing OEM profile without saving an explicit selection.
+    if saved == -1 { 0 } else { saved }
+}
+
+pub(super) fn restore_performance_profile(saved: i32) -> Result<(), String> {
+    let profile = recovery_hardware_profile(saved);
+    if !matches!(profile, 0..=3) {
+        return Err("invalid performance profile".into());
+    }
+    apply_profile(profile, saved)
+}
+
+fn apply_profile(profile: i32, selection: i32) -> Result<(), String> {
     // A profile transition is one hardware transaction. Exclude the
     // maintenance and dynamic guards so the previous profile cannot win a
     // final write while the new Mali state is being established.
@@ -223,7 +241,7 @@ pub fn apply_performance_profile(profile: i32) -> Result<(), String> {
 
     let mut verified = enforce_performance_profile(profile);
 
-    PERFORMANCE_STATE.store(profile, Ordering::Release);
+    PERFORMANCE_STATE.store(selection, Ordering::Release);
 
     let persistence = match profile {
         3 => mutate_persisted_state(|state| {
@@ -307,3 +325,23 @@ pub fn apply_performance_profile(profile: i32) -> Result<(), String> {
 pub(super) static PERFORMANCE_PROFILE_SUPPORTED: AtomicI32 = AtomicI32::new(-1);
 pub(super) static PERFORMANCE_PROFILE_VERIFIED: AtomicI32 = AtomicI32::new(-1);
 pub(super) static PERFORMANCE_PROFILE_OK: AtomicI32 = AtomicI32::new(-1);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::persistence::PersistedState;
+
+    #[test]
+    fn unset_saved_selection_recovers_stock_hardware_profile() {
+        let saved: PersistedState = serde_json::from_str(r#"{"perf":-1}"#).unwrap();
+        assert_eq!(saved.perf, -1);
+        assert_eq!(recovery_hardware_profile(saved.perf), 0);
+        for explicit in 0..=3 {
+            assert_eq!(recovery_hardware_profile(explicit), explicit);
+        }
+        assert_eq!(
+            apply_performance_profile(saved.perf).unwrap_err(),
+            "invalid performance profile"
+        );
+    }
+}

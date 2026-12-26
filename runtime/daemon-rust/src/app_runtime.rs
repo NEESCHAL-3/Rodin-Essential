@@ -14,6 +14,7 @@ use crate::gpu::{
     set_gpu_min_freq, set_gpu_power_policy, set_gpu_uncap,
 };
 use crate::persistence::{PersistedState, mutate_persisted_state, persisted_state, state_dir};
+use crate::profile::restore_performance_profile;
 use crate::system_io::{read_trimmed, run_process_with_timeout};
 use crate::touch::{set_touch_profile, touch_panel_code};
 use crate::{apply_performance_profile, service_control, vendor_binder};
@@ -308,7 +309,7 @@ impl Hardware for Adapter {
         match c {
             Control::Touch => set_touch_profile(saved.state.touch.max(0))?,
             Control::Gpu => {
-                apply_performance_profile(saved.state.perf)?;
+                restore_performance_profile(saved.state.perf)?;
                 let min = saved.state.gpu_min_freq_mhz;
                 let max = saved.state.gpu_max_freq_mhz;
                 if min > 0 && max >= min {
