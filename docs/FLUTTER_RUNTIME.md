@@ -13,6 +13,32 @@ bin/internal/engine.version
 before building. A mismatch is a hard failure because the AOT snapshot,
 `embedder.h`, and `libflutter_engine.so` must share an ABI revision.
 
+For Flutter 3.44.9, the engine revision is
+`5a2a6a42cce67f965cf540fcecf616faca624aa1`. The SDK's framework checkout has
+a different HEAD. Prepare a separate checkout at the engine revision and sync
+its pinned dependencies with Chromium depot_tools on `PATH`.
+
+```bash
+flutter_root="$(dirname "$(dirname "$(readlink -f "$(command -v flutter)")")")"
+engine_revision="$(tr -d '[:space:]' < "$flutter_root/bin/internal/engine.version")"
+engine_checkout=/absolute/path/to/flutter-engine-checkout
+git -C "$flutter_root" fetch https://github.com/flutter/flutter.git "$engine_revision"
+git -C "$flutter_root" worktree add --detach "$engine_checkout" "$engine_revision"
+test "$(git -C "$engine_checkout" rev-parse HEAD)" = "$engine_revision"
+(
+  cd "$engine_checkout"
+  cp engine/scripts/standard.gclient .gclient
+  gclient sync --no-history
+)
+RODIN_FLUTTER_ENGINE_SRC="$engine_checkout/engine/src" ./tools/build-flutter-engine.sh
+```
+
+The repository's custom build compiles the upstream
+`flutter/shell/platform/embedder:flutter_engine_library` target for Android
+ARM64 with release settings. This revision has no Rodin engine source patch
+listed in the repository. The engine recipe and native host supply the
+custom embedding.
+
 Local engine artifacts are deliberately ignored by Git:
 
 ```text

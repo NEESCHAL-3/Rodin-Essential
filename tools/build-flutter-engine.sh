@@ -27,9 +27,14 @@ command -v ninja >/dev/null 2>&1 || {
 }
 
 RODIN_EXPECTED_REVISION="$(tr -d '[:space:]' <"$RODIN_FLUTTER_ROOT/bin/internal/engine.version")"
-RODIN_ACTUAL_REVISION="$(git -C "$RODIN_ENGINE_SRC" rev-parse HEAD 2>/dev/null || true)"
+if ! RODIN_ACTUAL_REVISION="$(git -C "$RODIN_ENGINE_SRC/flutter" rev-parse --verify HEAD 2>/dev/null)" ||
+    ! git -C "$RODIN_ENGINE_SRC/flutter" ls-files --error-unmatch tools/gn shell/platform/embedder/embedder.h >/dev/null 2>&1; then
+    echo "Cannot verify the engine source revision at $RODIN_ENGINE_SRC/flutter" >&2
+    echo "Use a Git checkout of the pinned Flutter engine source." >&2
+    exit 1
+fi
 
-if [ -n "$RODIN_ACTUAL_REVISION" ] && [ "$RODIN_ACTUAL_REVISION" != "$RODIN_EXPECTED_REVISION" ]; then
+if [ "$RODIN_ACTUAL_REVISION" != "$RODIN_EXPECTED_REVISION" ]; then
     echo "Flutter framework and engine revisions do not match" >&2
     echo "framework engine: $RODIN_EXPECTED_REVISION" >&2
     echo "engine checkout:  $RODIN_ACTUAL_REVISION" >&2
