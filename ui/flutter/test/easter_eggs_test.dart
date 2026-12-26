@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rodin_essential_ui/main.dart';
+import 'package:rodin_essential_ui/app/nested_back_controller.dart';
+import 'package:rodin_essential_ui/features/settings/easter_eggs.dart';
 
 void main() {
   testWidgets(

@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rodin_essential_ui/backend/backend_connection.dart';
 import 'package:rodin_essential_ui/backend/system_colors_state.dart';
-import 'package:rodin_essential_ui/main.dart';
+import 'package:rodin_essential_ui/features/system_colors/system_colors_screen.dart';
+import 'package:rodin_essential_ui/interaction/press_scale.dart';
 
 RodinSystemColorsState nativePalette({
   int operationState = 2,

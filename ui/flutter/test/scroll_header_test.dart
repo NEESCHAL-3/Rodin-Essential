@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rodin_essential_ui/main.dart';
+import 'package:rodin_essential_ui/widgets/scroll_page.dart';
 import 'package:rodin_essential_ui/page_motion.dart';
 
 void main() {

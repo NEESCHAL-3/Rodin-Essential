@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rodin_essential_ui/main.dart';
+import 'package:rodin_essential_ui/app/rodin_theme.dart';
+import 'package:rodin_essential_ui/appearance/appearance.dart';
+import 'package:rodin_essential_ui/features/home/control_hubs_screen.dart';
+import 'package:rodin_essential_ui/features/home/home_screen.dart';
+import 'package:rodin_essential_ui/widgets/cards.dart';
 import 'package:rodin_essential_ui/surface_lines.dart';
 
 ColorScheme schemeFor(Brightness brightness) =>

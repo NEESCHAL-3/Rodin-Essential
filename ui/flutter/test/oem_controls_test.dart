@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rodin_essential_ui/main.dart';
+import 'package:rodin_essential_ui/features/touch/touch_screen.dart';
+import 'package:rodin_essential_ui/widgets/cards.dart';
 
 void main() {
   testWidgets('hero keeps full descriptions at narrow width', (tester) async {

@@ -1,16 +1,25 @@
+import 'package:rodin_essential_ui/backend/feature_backends.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import 'backend/rodin_backend.dart';
+import 'package:rodin_essential_ui/backend/rodin_backend.dart';
 
-import 'backend/audio_backend.dart';
-import 'backend/audio_codec_capabilities.dart';
-import 'backend/audio_ldac_quality.dart';
-import 'backend/audio_device_profile.dart';
+import 'package:rodin_essential_ui/backend/audio_backend.dart';
+import 'package:rodin_essential_ui/backend/audio_codec_capabilities.dart';
+import 'package:rodin_essential_ui/backend/audio_ldac_quality.dart';
+import 'package:rodin_essential_ui/backend/audio_device_profile.dart';
 
 class AudioHubScreen extends StatefulWidget {
-  const AudioHubScreen({super.key, required this.onBack});
+  const AudioHubScreen({
+    super.key,
+    required this.onBack,
+    this.audio,
+    this.links,
+  });
+
+  final AudioControls? audio;
+  final SupportLinks? links;
 
   final VoidCallback onBack;
 
@@ -20,6 +29,8 @@ class AudioHubScreen extends StatefulWidget {
 
 class _AudioHubScreenState extends State<AudioHubScreen>
     with WidgetsBindingObserver {
+  late final AudioControls _audio = widget.audio ?? AudioBackend.instance;
+  late final SupportLinks _links = widget.links ?? RodinBackend.instance;
   AudioBluetoothStatus _status = AudioBluetoothStatus.unavailable;
   Timer? _permissionTimer;
   Timer? _deviceTimer;
@@ -90,7 +101,7 @@ class _AudioHubScreenState extends State<AudioHubScreen>
   void _startConnectionWatch() {
     _connectionWatchTimer?.cancel();
 
-    final backend = AudioBackend.instance;
+    final backend = _audio;
     _observedConnectionGeneration = backend.connectionGeneration;
 
     _connectionWatchTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
@@ -122,7 +133,7 @@ class _AudioHubScreenState extends State<AudioHubScreen>
   void _refresh() {
     if (!mounted) return;
 
-    final backend = AudioBackend.instance;
+    final backend = _audio;
     backend.cancelPendingApply();
     final status = backend.bluetoothStatus;
     _observedConnectionGeneration = backend.connectionGeneration;
@@ -221,7 +232,7 @@ class _AudioHubScreenState extends State<AudioHubScreen>
   void _requestSavedProfile() {
     if (!mounted || _deletingProfile) return;
 
-    final backend = AudioBackend.instance;
+    final backend = _audio;
 
     _profileTimer?.cancel();
     _profileTimer = null;
@@ -280,7 +291,7 @@ class _AudioHubScreenState extends State<AudioHubScreen>
   void _requestCompanionStatus() {
     if (!mounted || _associatingCompanion) return;
 
-    final backend = AudioBackend.instance;
+    final backend = _audio;
 
     _companionTimer?.cancel();
     _companionTimer = null;
@@ -324,7 +335,7 @@ class _AudioHubScreenState extends State<AudioHubScreen>
       return;
     }
 
-    final backend = AudioBackend.instance;
+    final backend = _audio;
 
     _companionAssociationTimer?.cancel();
     _companionAssociationTimer = null;
@@ -387,7 +398,7 @@ class _AudioHubScreenState extends State<AudioHubScreen>
   void _schedulePostConnectCodecCheck() {
     _postConnectCodecTimer?.cancel();
 
-    final backend = AudioBackend.instance;
+    final backend = _audio;
     final generation = backend.connectionGeneration;
 
     if (generation < 0) return;
@@ -409,7 +420,7 @@ class _AudioHubScreenState extends State<AudioHubScreen>
   void _requestCodecDiagnostic() {
     if (_applyingCodec) return;
 
-    final backend = AudioBackend.instance;
+    final backend = _audio;
 
     _codecTimer?.cancel();
     _codecTimer = null;
@@ -660,7 +671,7 @@ class _AudioHubScreenState extends State<AudioHubScreen>
       return;
     }
 
-    final backend = AudioBackend.instance;
+    final backend = _audio;
     final connectionGeneration = backend.connectionGeneration;
 
     if (connectionGeneration < 0) {
@@ -849,7 +860,7 @@ class _AudioHubScreenState extends State<AudioHubScreen>
       return;
     }
 
-    final backend = AudioBackend.instance;
+    final backend = _audio;
     final connectionGeneration = backend.connectionGeneration;
 
     if (_verifiedConnectionGeneration == null ||
@@ -941,7 +952,7 @@ class _AudioHubScreenState extends State<AudioHubScreen>
       return;
     }
 
-    final connectionGeneration = AudioBackend.instance.connectionGeneration;
+    final connectionGeneration = _audio.connectionGeneration;
     if (connectionGeneration < 0) return;
 
     final deviceName = _connectedDevice;
@@ -981,7 +992,7 @@ class _AudioHubScreenState extends State<AudioHubScreen>
       return;
     }
 
-    if (AudioBackend.instance.connectionGeneration != connectionGeneration ||
+    if (_audio.connectionGeneration != connectionGeneration ||
         _connectedDevice != deviceName) {
       setState(() {
         _deleteProfileMessage = 'Bluetooth device changed. Deletion cancelled.';
@@ -1001,7 +1012,7 @@ class _AudioHubScreenState extends State<AudioHubScreen>
       return;
     }
 
-    final backend = AudioBackend.instance;
+    final backend = _audio;
     final connectionGeneration = backend.connectionGeneration;
 
     if (connectionGeneration < 0) {
@@ -1085,7 +1096,7 @@ class _AudioHubScreenState extends State<AudioHubScreen>
       return;
     }
 
-    final backend = AudioBackend.instance;
+    final backend = _audio;
     final connectionGeneration = backend.connectionGeneration;
 
     if (connectionGeneration < 0) {
@@ -1350,8 +1361,7 @@ class _AudioHubScreenState extends State<AudioHubScreen>
           ],
           if (_verifiedCodec == 4 &&
               _verifiedLdacQuality != null &&
-              _verifiedConnectionGeneration ==
-                  AudioBackend.instance.connectionGeneration &&
+              _verifiedConnectionGeneration == _audio.connectionGeneration &&
               AudioLdacQuality.isKnown(_verifiedLdacQuality)) ...[
             const SizedBox(height: 8),
             Text(
@@ -1375,8 +1385,7 @@ class _AudioHubScreenState extends State<AudioHubScreen>
                     (_selectedCodec == 4 &&
                         _selectedLdacQuality != _verifiedLdacQuality) ||
                     _verifiedConnectionGeneration == null ||
-                    _verifiedConnectionGeneration !=
-                        AudioBackend.instance.connectionGeneration
+                    _verifiedConnectionGeneration != _audio.connectionGeneration
                 ? null
                 : _saveCodecProfile,
             icon: _savingProfile
@@ -1398,7 +1407,7 @@ class _AudioHubScreenState extends State<AudioHubScreen>
   }
 
   void _requestPermission() {
-    final backend = AudioBackend.instance;
+    final backend = _audio;
     final generation = backend.permissionGeneration;
 
     if (generation < 0) {
@@ -1485,7 +1494,7 @@ class _AudioHubScreenState extends State<AudioHubScreen>
 
   @override
   void dispose() {
-    AudioBackend.instance.cancelPendingApply();
+    _audio.cancelPendingApply();
     _permissionTimer?.cancel();
     _deviceTimer?.cancel();
     _codecTimer?.cancel();
@@ -1690,7 +1699,7 @@ class _AudioHubScreenState extends State<AudioHubScreen>
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () {
-          final opened = RodinBackend.instance.openSupportLink(linkCode);
+          final opened = _links.openSupportLink(linkCode);
           if (!opened && mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(content: Text('Unable to open link.')),

@@ -1,6 +1,15 @@
+import 'package:rodin_essential_ui/widgets/diagnostic_row.dart';
+import 'package:rodin_essential_ui/widgets/app_emblem.dart';
+import 'package:rodin_essential_ui/widgets/service_status_badge.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rodin_essential_ui/main.dart';
+import 'package:rodin_essential_ui/features/cpu/cpu_screen.dart';
+import 'package:rodin_essential_ui/features/display/resolution_screen.dart';
+import 'package:rodin_essential_ui/features/home/control_hubs_screen.dart';
+import 'package:rodin_essential_ui/features/home/home_screen.dart';
+import 'package:rodin_essential_ui/features/memory/zram_screen.dart';
+import 'package:rodin_essential_ui/features/support/support_screen.dart';
+import 'package:rodin_essential_ui/widgets/cards.dart';
 
 void main() {
   testWidgets('Home and Hubs pin service status to the card trailing edge', (
@@ -12,9 +21,7 @@ void main() {
     ]) {
       await tester.pumpWidget(MaterialApp(home: Scaffold(body: page)));
       await tester.pumpAndSettle();
-      final badge = find.byWidgetPredicate(
-        (w) => w.runtimeType.toString() == '_HomeLiveBadge',
-      );
+      final badge = find.byType(HomeLiveBadge);
       final card = find
           .ancestor(of: badge, matching: find.byType(SurfaceCard))
           .first;
@@ -32,9 +39,7 @@ void main() {
         const MaterialApp(home: Scaffold(body: SupportScreen())),
       );
       await tester.pumpAndSettle();
-      final emblem = find.byWidgetPredicate(
-        (w) => w.runtimeType.toString() == '_RodinAppEmblem',
-      );
+      final emblem = find.byType(RodinAppEmblem);
       expect(
         (tester.getRect(emblem).top -
                 tester.getRect(find.text('Rodin Essential')).top)
@@ -95,9 +100,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         final details = find.descendant(
-          of: find.byWidgetPredicate(
-            (w) => w.runtimeType.toString() == '_DiagnosticRow',
-          ),
+          of: find.byType(DiagnosticRow),
           matching: find.byType(Text),
         );
         for (final text in tester.widgetList<Text>(details)) {

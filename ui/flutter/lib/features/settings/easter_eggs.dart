@@ -1,4 +1,14 @@
-part of 'main.dart';
+import 'package:rodin_essential_ui/widgets/app_emblem.dart';
+import 'dart:async';
+import 'dart:math' as math;
+import 'package:flutter/material.dart';
+import 'package:rodin_essential_ui/release_identity.dart';
+import 'package:rodin_essential_ui/app/nested_back_controller.dart';
+import 'package:rodin_essential_ui/appearance/aurora_drift.dart';
+import 'package:rodin_essential_ui/interaction/haptics.dart';
+import 'package:rodin_essential_ui/interaction/interaction_settings.dart';
+import 'package:rodin_essential_ui/interaction/press_scale.dart';
+import 'package:rodin_essential_ui/widgets/cards.dart';
 
 // NEESCHAL's tiny break room. The daemon stays on duty; the jokes do not.
 //     [ CPU ]  [ GPU ]
@@ -318,7 +328,7 @@ class _RodinSecretRoomState extends State<RodinSecretRoom>
                                   onLongPressCancel: () {
                                     if (_holding) _endHold(cancelled: true);
                                   },
-                                  child: _RodinAppEmblem(
+                                  child: RodinAppEmblem(
                                     size: 72,
                                     color: colors.primary,
                                   ),

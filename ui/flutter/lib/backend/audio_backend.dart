@@ -37,7 +37,45 @@ typedef _AudioAutoRestoreDart = int Function(int, int);
 
 enum AudioBluetoothStatus { unavailable, disabled, permissionRequired, enabled }
 
-final class AudioBackend {
+/// Audio commands and results exposed to the Audio Hub.
+abstract interface class AudioControls {
+  String get applyCodecResult;
+  String get autoRestoreResult;
+  AudioBluetoothStatus get bluetoothStatus;
+  bool cancelPendingApply();
+  String get codecDiagnosticResult;
+  String get companionAssociationResult;
+  String get companionStatusResult;
+  String get connectedDeviceName;
+  int get connectionGeneration;
+  String get deleteProfileResult;
+  int get permissionGeneration;
+  bool refreshConnectedDevice();
+  bool requestApplyCodecWithQuality(
+    int codec,
+    int sampleRate,
+    int bitDepth,
+    int ldacQuality,
+  );
+  bool requestBluetoothPermission();
+  bool requestCodecDiagnostic();
+  bool requestCompanionAssociation();
+  bool requestCompanionStatus();
+  bool requestDeleteProfile(int connectionGeneration);
+  bool requestSaveProfileWithQuality(
+    int codec,
+    int sampleRate,
+    int bitDepth,
+    int ldacQuality,
+    int connectionGeneration,
+  );
+  bool requestSavedProfile();
+  bool requestSetAutoRestore(int connectionGeneration, bool enabled);
+  String get saveProfileResult;
+  String get savedProfileResult;
+}
+
+final class AudioBackend implements AudioControls {
   AudioBackend._();
 
   static final AudioBackend instance = AudioBackend._();
@@ -75,6 +113,7 @@ final class AudioBackend {
 
   /// Starts the official Android companion-device authorization flow.
   /// Authorization still requires explicit confirmation by the user.
+  @override
   bool requestCompanionAssociation() {
     try {
       _requestCompanionAssociation ??=
@@ -90,6 +129,7 @@ final class AudioBackend {
     }
   }
 
+  @override
   bool requestCompanionStatus() {
     try {
       _requestCompanionStatus ??=
@@ -105,6 +145,7 @@ final class AudioBackend {
     }
   }
 
+  @override
   String get companionStatusResult {
     const int capacity = 512;
 
@@ -160,6 +201,7 @@ final class AudioBackend {
     }
   }
 
+  @override
   String get companionAssociationResult {
     const int capacity = 512;
 
@@ -217,6 +259,7 @@ final class AudioBackend {
 
   /// Changes only when Android reports an A2DP connection lifecycle event.
   /// Returns -1 when the native bridge is unavailable.
+  @override
   int get connectionGeneration {
     try {
       _readConnectionGeneration ??=
@@ -233,6 +276,7 @@ final class AudioBackend {
   }
 
   /// Requests the saved profile for the verified active A2DP device.
+  @override
   bool requestSavedProfile() {
     try {
       _requestSavedProfile ??=
@@ -249,6 +293,7 @@ final class AudioBackend {
   }
 
   /// Returns the latest asynchronous saved-profile query result.
+  @override
   String get savedProfileResult {
     const int capacity = 4096;
 
@@ -304,6 +349,7 @@ final class AudioBackend {
     }
   }
 
+  @override
   bool requestCodecDiagnostic() {
     try {
       _requestCodecDiagnostic ??=
@@ -320,6 +366,7 @@ final class AudioBackend {
   }
 
   /// Requests deletion of the verified active device's saved profile.
+  @override
   bool requestDeleteProfile(int connectionGeneration) {
     if (connectionGeneration < 0) {
       return false;
@@ -365,6 +412,7 @@ final class AudioBackend {
     }
   }
 
+  @override
   bool requestSaveProfileWithQuality(
     int codec,
     int sampleRate,
@@ -393,6 +441,7 @@ final class AudioBackend {
     }
   }
 
+  @override
   String get saveProfileResult {
     const int capacity = 512;
 
@@ -450,6 +499,7 @@ final class AudioBackend {
 
   /// Requests persistence of the Auto Restore preference for the
   /// verified active Bluetooth device.
+  @override
   bool requestSetAutoRestore(int connectionGeneration, bool enabled) {
     if (connectionGeneration < 0) return false;
 
@@ -468,6 +518,7 @@ final class AudioBackend {
     }
   }
 
+  @override
   String get autoRestoreResult {
     const capacity = 512;
 
@@ -514,6 +565,7 @@ final class AudioBackend {
     }
   }
 
+  @override
   String get deleteProfileResult {
     const int capacity = 512;
 
@@ -584,6 +636,7 @@ final class AudioBackend {
     }
   }
 
+  @override
   bool requestApplyCodecWithQuality(
     int codec,
     int sampleRate,
@@ -610,6 +663,7 @@ final class AudioBackend {
     }
   }
 
+  @override
   bool cancelPendingApply() {
     try {
       _cancelPendingApply ??=
@@ -625,6 +679,7 @@ final class AudioBackend {
     }
   }
 
+  @override
   String get applyCodecResult {
     const int capacity = 512;
 
@@ -680,6 +735,7 @@ final class AudioBackend {
     }
   }
 
+  @override
   String get codecDiagnosticResult {
     const int capacity = 4096;
 
@@ -735,6 +791,7 @@ final class AudioBackend {
     }
   }
 
+  @override
   bool refreshConnectedDevice() {
     try {
       _refreshDevice ??= ffi.DynamicLibrary.open('librodin_essential_host.so')
@@ -748,6 +805,7 @@ final class AudioBackend {
     }
   }
 
+  @override
   String get connectedDeviceName {
     const int capacity = 512;
 
@@ -794,6 +852,7 @@ final class AudioBackend {
     }
   }
 
+  @override
   int get permissionGeneration {
     try {
       _readPermissionGeneration ??=
@@ -809,6 +868,7 @@ final class AudioBackend {
     }
   }
 
+  @override
   bool requestBluetoothPermission() {
     try {
       _requestPermission ??=
@@ -824,6 +884,7 @@ final class AudioBackend {
     }
   }
 
+  @override
   AudioBluetoothStatus get bluetoothStatus {
     try {
       _readStatus ??= ffi.DynamicLibrary.open('librodin_essential_host.so')

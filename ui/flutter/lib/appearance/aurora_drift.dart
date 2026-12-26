@@ -1,4 +1,12 @@
-part of 'main.dart';
+import 'dart:io';
+import 'dart:convert';
+import 'dart:async';
+import 'dart:math' as math;
+import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:rodin_essential_ui/aurora_game_engine.dart';
+import 'package:rodin_essential_ui/release_identity.dart';
+import 'package:rodin_essential_ui/interaction/haptics.dart';
 
 class AuroraDrift extends StatefulWidget {
   const AuroraDrift({required this.onBack, super.key});
@@ -63,7 +71,7 @@ class _AuroraDriftState extends State<AuroraDrift>
     final int score = _game.score;
     _game.advance((now - previous).inMicroseconds / 1000000);
     if (_game.lives < lives)
-      RodinBackend.instance.haptic(2);
+      RodinHaptics.nativeFeedback(2);
     else if (_game.score > score && _game.combo % 3 == 0)
       RodinHaptics.tap();
     final String hud =

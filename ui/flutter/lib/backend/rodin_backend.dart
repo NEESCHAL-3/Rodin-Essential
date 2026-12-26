@@ -2,10 +2,13 @@ import 'dart:async';
 import 'dart:ffi' as ffi;
 
 import 'backend_connection.dart';
+import 'backend_snapshot.dart';
+import 'feature_backends.dart';
 import 'system_colors_state.dart';
 import 'system_colors_preferences.dart';
 import 'system_colors_monitor.dart';
 export 'backend_connection.dart';
+export 'backend_snapshot.dart';
 export 'system_colors_state.dart';
 
 typedef _BackendGetNative = ffi.Int32 Function(ffi.Int32);
@@ -17,90 +20,6 @@ typedef _BackListenerNative =
     ffi.Void Function(ffi.Pointer<ffi.NativeFunction<_BackEventNative>>);
 typedef _BackListenerDart =
     void Function(ffi.Pointer<ffi.NativeFunction<_BackEventNative>>);
-
-final class RodinBackendSnapshot {
-  const RodinBackendSnapshot({
-    this.serviceEnabled = true,
-    required this.connection,
-    required this.actionState,
-    required this.chargingWriteState,
-    required this.chargingMode,
-    required this.batteryCapacity,
-    required this.batteryTempTenthsC,
-    required this.batteryVoltageUv,
-    required this.batteryCurrentUa,
-    required this.batteryStatus,
-    required this.batteryHealth,
-    required this.usbOnline,
-    required this.usbType,
-    required this.cpuOnlineMask,
-    required this.cpuFreqKhz,
-    required this.cpuGovernor0,
-    required this.cpuGovernor4,
-    required this.cpuGovernor7,
-    required this.gpuGovernor,
-    required this.ufsScheduler,
-    required this.touchHal,
-    required this.displayHal,
-    required this.touchState,
-    required this.displayColor,
-    required this.displayTemp,
-    required this.sunlight,
-    required this.silky,
-    required this.video,
-    required this.dolby,
-    required this.performanceProfile,
-  });
-
-  final RodinConnectionState connection;
-  final bool serviceEnabled;
-  bool get controlsAvailable => ready && serviceEnabled;
-  String get serviceStatusLabel =>
-      connection.serviceLabel(enabled: serviceEnabled);
-  String get serviceStatusBadgeLabel => serviceStatusLabel.toUpperCase();
-  bool get ready => connection == RodinConnectionState.online;
-  final int actionState;
-  final int chargingWriteState;
-  final int chargingMode;
-  final int batteryCapacity;
-  final int batteryTempTenthsC;
-  final int batteryVoltageUv;
-  final int batteryCurrentUa;
-  final int batteryStatus;
-  final int batteryHealth;
-  final int usbOnline;
-  final int usbType;
-  final int cpuOnlineMask;
-  final List<int> cpuFreqKhz;
-  final int cpuGovernor0;
-  final int cpuGovernor4;
-  final int cpuGovernor7;
-  final int gpuGovernor;
-  final int ufsScheduler;
-  final int touchHal;
-  final int displayHal;
-  final int touchState;
-  final int displayColor;
-  final int displayTemp;
-  final int sunlight;
-  final int silky;
-  final int video;
-  final int dolby;
-  final int performanceProfile;
-
-  bool get chargingBoost => chargingMode == 90;
-  bool get busy => actionState == 1;
-  double? get batteryTempC =>
-      batteryTempTenthsC >= 0 ? batteryTempTenthsC / 10.0 : null;
-  double? get batteryVoltageV =>
-      batteryVoltageUv >= 0 ? batteryVoltageUv / 1000000.0 : null;
-  double? get batteryCurrentA => batteryCurrentUa != -9223372036854775808
-      ? batteryCurrentUa / 1000000.0
-      : null;
-
-  bool cpuOnline(int cpu) =>
-      cpu >= 0 && cpu < 32 && (cpuOnlineMask & (1 << cpu)) != 0;
-}
 
 typedef _I32Native = ffi.Int32 Function();
 typedef _I32Dart = int Function();
@@ -117,7 +36,22 @@ typedef _I32ToI32Dart = int Function(int);
 typedef _SetTwoI32Native = ffi.Int32 Function(ffi.Int32, ffi.Int32);
 typedef _SetTwoI32Dart = int Function(int, int);
 
-final class RodinBackend {
+final class RodinBackend
+    implements
+        HardwareTelemetry,
+        NavigationBackend,
+        PhotoPermissionBackend,
+        ServiceSettingsBackend,
+        DisplayBackend,
+        ResolutionBackend,
+        TouchBackend,
+        CpuBackend,
+        GpuBackend,
+        ZramBackend,
+        ChargingBackend,
+        SystemColorsBackend,
+        SupportLinks,
+        NativeHaptics {
   RodinBackend._();
   static final RodinBackend instance = RodinBackend._();
 
@@ -220,11 +154,14 @@ final class RodinBackend {
     performanceProfile: -1,
   );
 
+  @override
   RodinBackendSnapshot get latest => _latest;
+  @override
   Stream<RodinBackendSnapshot> get snapshots => _controller.stream;
   bool get started => _started;
 
   RodinSystemColorsSelection? _systemColorsSelection;
+  @override
   RodinSystemColorsSelection? get systemColorsSelection =>
       _systemColorsSelection;
   int _systemColorsRevision = 0;
@@ -514,6 +451,7 @@ final class RodinBackend {
     return true;
   }
 
+  @override
   bool setChargingProfile(int watts) {
     if (!const <int>{0, 25, 33, 65, 85, 90}.contains(watts)) return false;
     return _queue(_setChargingModeNative(watts));
@@ -521,25 +459,36 @@ final class RodinBackend {
 
   bool setChargingBoost(bool enabled) => setChargingProfile(enabled ? 90 : 0);
 
+  @override
   bool get chargingControlSupported => extendedValue(105) == 1;
   int get chargingFccUa => extendedValue(106);
+  @override
   int get chargingAdapterWatts => extendedValue(107);
   bool get chargingPdAuthenticated => extendedValue(108) == 1;
   int get chargingQuickType => extendedValue(109);
   int get chargingSicMode => extendedValue(110);
+  @override
   int get chargingLiveMilliwatts => extendedValue(111);
+  @override
   bool get bypassChargingSupported => extendedValue(112) == 1;
   int get bypassChargingState => extendedValue(113);
+  @override
   bool get bypassChargingEnabled => bypassChargingSaved == 1;
   int get bypassChargingSaved => extendedValue(114);
+  @override
   bool get bypassHardwareActive => extendedValue(115) == 1;
+  @override
   int get bypassThreshold => extendedValue(119);
+  @override
   int get bypassPhase => extendedValue(120);
+  @override
   bool setBypassThreshold(int percent) =>
       const <int>{0, 20, 40, 80, 90}.contains(percent) &&
       setExtendedOperation(31, percent);
+  @override
   bool setBypassCharging(bool enabled) =>
       _queue(_setBypassChargingNative(enabled ? 1 : 0));
+  @override
   bool setTouchProfile(int profile) {
     if (profile < 0 || profile > 7) return false;
     return _queue(_setTouchStateNative(profile));
@@ -548,13 +497,20 @@ final class RodinBackend {
   // Kept for older call sites outside the Flutter screen bundle. Enabled maps
   // to Rodin's sustained 480 Hz profile; disabled restores OEM Dynamic.
   bool setTouchBoost(bool enabled) => setTouchProfile(enabled ? 2 : 0);
+  @override
   bool setDisplayColor(int mode) => _queue(_setDisplayColorNative(mode));
+  @override
   bool setDisplayTemperature(int mode) => _queue(_setDisplayTempNative(mode));
+  @override
   bool setSunlight(bool enabled) => _queue(_setSunlightNative(enabled ? 1 : 0));
+  @override
   bool setSilky(bool enabled) => _queue(_setSilkyNative(enabled ? 1 : 0));
+  @override
   bool setVideoEnhancement(bool enabled) =>
       _queue(_setVideoNative(enabled ? 1 : 0));
+  @override
   bool setDolbyVision(bool enabled) => _queue(_setDolbyNative(enabled ? 1 : 0));
+  @override
   bool setPerformanceProfile(int profile) {
     if (_latest.performanceProfile != profile) {
       _latest = RodinBackendSnapshot(
@@ -606,25 +562,31 @@ final class RodinBackend {
       _queue(_setCpuGovernorNative(policy, code));
   bool setGpuGovernor(int code) => _queue(_setGpuGovernorNative(code));
   bool setUfsScheduler(int code) => _queue(_setUfsSchedulerNative(code));
+  @override
   bool openSupportLink(int code) {
     if (!_started) return false;
     return _openSupportLinkNative(code) == 1;
   }
 
+  @override
   bool setBackIntercept(bool enabled) {
     if (!_started) return false;
     return _setBackInterceptNative(enabled ? 1 : 0) == 1;
   }
 
+  @override
   bool consumeBackRequest() {
     if (!_started) return false;
     return _consumeBackRequestNative() == 1;
   }
 
+  @override
   int consumeBackGesture() => _consumeBackGestureNative?.call() ?? 0;
+  @override
   bool consumeBypassSettingsRequest() =>
       _consumeBypassSettingsNative?.call() == 1;
 
+  @override
   bool listenBackGesture(void Function(int) onEvent) {
     stopBackGesture();
     if (!_started || _setBackListenerNative == null) return false;
@@ -634,12 +596,14 @@ final class RodinBackend {
     return true;
   }
 
+  @override
   void stopBackGesture() {
     _setBackListenerNative?.call(ffi.nullptr);
     _backListener?.close();
     _backListener = null;
   }
 
+  @override
   int extendedValue(int key) {
     if (!_started || _lib == null) return -1;
     return _backendGetNative(key);
@@ -652,6 +616,7 @@ final class RodinBackend {
     return res;
   }
 
+  @override
   RodinSystemColorsState get systemColors => _started
       ? RodinSystemColorsState.fromNative(extendedValue)
       : const RodinSystemColorsState();
@@ -674,8 +639,10 @@ final class RodinBackend {
     return true;
   }
 
+  @override
   bool refreshSystemColors() => _queueSystemColors(26);
 
+  @override
   bool refreshSystemColorContrast() => _queueSystemColorContrast(27);
 
   bool _queueSystemColorContrast(int operation, [int level = 0]) {
@@ -688,39 +655,52 @@ final class RodinBackend {
     return true;
   }
 
+  @override
   bool setSystemColorContrast(int level) {
     if (level < -1000 || level > 1000) return false;
     return _queueSystemColorContrast(28, level);
   }
 
+  @override
   bool useWallpaperSystemColors() => _queueSystemColors(25);
 
+  @override
   bool setSystemColors(int seed, int style) {
     if (seed < 0 || seed > 0xffffff || style < 0 || style > 6) return false;
     return _queueSystemColors(24, seed, style);
   }
 
+  @override
   bool setExpertGamut(int gamut) => setExtendedOperation(2, gamut);
 
+  @override
   bool setExpertChannel(int channel, int value) =>
       setExtendedOperation(3, channel, value);
 
+  @override
   bool resetExpertDisplay() => setExtendedOperation(4, 0);
 
+  @override
   bool get serviceEnabled => extendedValue(116) == 1;
+  @override
   int get serviceActionState => extendedValue(118);
+  @override
   bool setServiceEnabled(bool enabled) =>
       setExtendedOperation(29, enabled ? 1 : 0);
+  @override
   bool resetAllSettings() => setExtendedOperation(30, 0);
 
+  @override
   bool setCpuManualMode(bool enabled) =>
       setExtendedOperation(7, enabled ? 1 : 0);
 
+  @override
   bool setCpuCoreOnline(int cpu, bool online) {
     if (cpu < 1 || cpu > 7) return false;
     return setExtendedOperation(8, cpu, online ? 1 : 0);
   }
 
+  @override
   bool setDisplayResolution(int width, int height, [int density = 0]) {
     if (width <= 0 || height <= 0 || (width == 1220 && height == 2712)) {
       return resetDisplayResolution();
@@ -737,15 +717,20 @@ final class RodinBackend {
     );
   }
 
+  @override
   bool resetDisplayResolution() => setExtendedOperation(9, 0, 0);
 
+  @override
   bool setZramSize(int sizeMb) => setExtendedOperation(10, sizeMb);
 
+  @override
   bool setZramAlgorithm(int algCode) => setExtendedOperation(11, algCode);
 
+  @override
   bool setZramSwappiness(int swappiness) =>
       setExtendedOperation(12, swappiness);
 
+  @override
   bool compactZram() => setExtendedOperation(13, 0);
 
   bool setGpuUncap(bool uncap) => setExtendedOperation(14, uncap ? 1 : 0);
@@ -754,6 +739,7 @@ final class RodinBackend {
 
   bool setGpuMaxFreq(int mhz) => setExtendedOperation(16, mhz);
 
+  @override
   bool setGpuDevfreqGovernor(int code) => setExtendedOperation(17, code);
 
   bool setGpuGedBoost(bool boost) => setExtendedOperation(18, boost ? 1 : 0);
@@ -764,12 +750,15 @@ final class RodinBackend {
   bool setCpuClusterMaxFreq(int policy, int mhz) =>
       setExtendedOperation(20, policy, mhz);
 
+  @override
   bool setCpuClusterFreqRange(int policy, int minMhz, int maxMhz) {
     return setExtendedOperation(21, policy, (minMhz << 16) | (maxMhz & 0xFFFF));
   }
 
+  @override
   bool resetCpuClusterFreqRange(int policy) => setExtendedOperation(23, policy);
 
+  @override
   List<int> cpuAvailableFrequencies(int policy) {
     if (!_started || _lib == null || !const <int>{0, 4, 7}.contains(policy)) {
       return const <int>[];
@@ -789,6 +778,7 @@ final class RodinBackend {
     return immutable;
   }
 
+  @override
   int cpuTargetMinFrequency(int policy) => switch (policy) {
     0 => extendedValue(53),
     4 => extendedValue(55),
@@ -796,6 +786,7 @@ final class RodinBackend {
     _ => -1,
   };
 
+  @override
   int cpuTargetMaxFrequency(int policy) => switch (policy) {
     0 => extendedValue(54),
     4 => extendedValue(56),
@@ -803,6 +794,7 @@ final class RodinBackend {
     _ => -1,
   };
 
+  @override
   int cpuLiveMinFrequency(int policy) => switch (policy) {
     0 => extendedValue(68),
     4 => extendedValue(70),
@@ -810,6 +802,7 @@ final class RodinBackend {
     _ => -1,
   };
 
+  @override
   int cpuLiveMaxFrequency(int policy) => switch (policy) {
     0 => extendedValue(69),
     4 => extendedValue(71),
@@ -817,6 +810,7 @@ final class RodinBackend {
     _ => -1,
   };
 
+  @override
   int cpuFrequencyDrift(int policy) => switch (policy) {
     0 => extendedValue(75),
     4 => extendedValue(76),
@@ -824,19 +818,23 @@ final class RodinBackend {
     _ => -1,
   };
 
+  @override
   bool setGpuPowerPolicy(int policyCode) =>
       setExtendedOperation(22, policyCode);
 
+  @override
   int photoPermissionState() {
     if (!_started) return 0;
     return _photoPermissionStateNative();
   }
 
+  @override
   bool requestPhotoPermission() {
     if (!_started) return false;
     return _requestPhotoPermissionNative() == 1;
   }
 
+  @override
   void refresh() {
     if (_started) _refreshNative();
   }
@@ -849,6 +847,7 @@ final class RodinBackend {
     _timer = null;
   }
 
+  @override
   bool haptic(int kind) {
     if (!_started || kind < 1 || kind > 9) {
       return false;

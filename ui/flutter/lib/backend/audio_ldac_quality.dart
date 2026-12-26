@@ -15,6 +15,5 @@ abstract final class AudioLdacQuality {
     connectionPriority: 'Connection priority (up to 330 kbps)',
   };
 
-  static bool isKnown(int? value) =>
-      value != null && names.containsKey(value);
+  static bool isKnown(int? value) => value != null && names.containsKey(value);
 }

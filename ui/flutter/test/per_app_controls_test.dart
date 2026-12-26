@@ -1,7 +1,8 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rodin_essential_ui/main.dart';
+import 'package:rodin_essential_ui/app/nested_back_controller.dart';
+import 'package:rodin_essential_ui/features/per_app/per_app_controls_screen.dart';
 
 Map<String, dynamic> state() => <String, dynamic>{
   'config': <String, dynamic>{'enabled': false, 'profiles': <dynamic>[]},

@@ -5,7 +5,7 @@ RODIN_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 RODIN_MODULE="$RODIN_ROOT/android/kernelsu-next/module.prop"
 RODIN_MANIFEST="$RODIN_ROOT/android/package/AndroidManifest.xml"
 RODIN_FLUTTER="$RODIN_ROOT/ui/flutter/pubspec.yaml"
-RODIN_MAIN="$RODIN_ROOT/ui/flutter/lib/main.dart"
+RODIN_SUPPORT="$RODIN_ROOT/ui/flutter/lib/features/support/support_screen.dart"
 RODIN_DAEMON="$RODIN_ROOT/runtime/daemon-rust/src/lib.rs"
 RODIN_HOST="$RODIN_ROOT/runtime/host-rust/src/backend_bridge.rs"
 
@@ -52,7 +52,7 @@ grep -Fq "const String rodinVersionName = '$RODIN_CARGO_VERSION';" \
     "$RODIN_ROOT/ui/flutter/lib/release_identity.dart" && \
 grep -Fq "const int rodinVersionCode = $RODIN_MODULE_CODE;" \
     "$RODIN_ROOT/ui/flutter/lib/release_identity.dart" && \
-grep -Fq "version: 'v\$rodinVersionName'" "$RODIN_MAIN" || {
+grep -Fq "version: 'v\$rodinVersionName'" "$RODIN_SUPPORT" || {
     echo "In-app release label is not synchronized" >&2
     exit 1
 }

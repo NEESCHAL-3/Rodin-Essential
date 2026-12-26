@@ -1,4 +1,18 @@
-part of 'main.dart';
+import 'package:rodin_essential_ui/interaction/haptics.dart';
+import 'dart:convert';
+import 'dart:typed_data';
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:rodin_essential_ui/page_motion.dart';
+import 'package:rodin_essential_ui/backend/per_app_backend.dart';
+import 'package:rodin_essential_ui/surface_lines.dart';
+import 'package:rodin_essential_ui/app/nested_back_controller.dart';
+import 'package:rodin_essential_ui/appearance/appearance.dart';
+import 'package:rodin_essential_ui/backend/telemetry_labels.dart';
+import 'package:rodin_essential_ui/interaction/interaction_settings.dart';
+import 'package:rodin_essential_ui/interaction/press_scale.dart';
+import 'package:rodin_essential_ui/widgets/cards.dart';
+import 'package:rodin_essential_ui/widgets/scroll_page.dart';
 
 Future<bool> _confirmAppProfileReset(
   BuildContext context, {
@@ -62,14 +76,14 @@ Future<bool> _confirmAppProfileReset(
                           children: <Widget>[
                             TextButton(
                               onPressed: () {
-                                RodinBackend.instance.haptic(1);
+                                RodinHaptics.nativeFeedback(1);
                                 Navigator.pop(context, false);
                               },
                               child: const Text('Cancel'),
                             ),
                             FilledButton(
                               onPressed: () {
-                                RodinBackend.instance.haptic(1);
+                                RodinHaptics.nativeFeedback(1);
                                 Navigator.pop(context, true);
                               },
                               child: Text(all ? 'Reset profiles' : 'Reset app'),
@@ -267,7 +281,7 @@ class _PerAppControlsScreenState extends State<PerAppControlsScreen> {
         _busy = !background;
         _error = null;
       });
-    if (!background) RodinBackend.instance.haptic(1);
+    if (!background) RodinHaptics.nativeFeedback(1);
     try {
       final dynamic reply = await _command(command);
       if (mounted)
@@ -504,7 +518,7 @@ class _PerAppControlsScreenState extends State<PerAppControlsScreen> {
           ),
           value: _showSystem,
           onChanged: (bool value) {
-            RodinBackend.instance.haptic(1);
+            RodinHaptics.nativeFeedback(1);
             setState(() {
               _showSystem = value;
               _limit = 40;
@@ -581,7 +595,7 @@ class _PerAppControlsScreenState extends State<PerAppControlsScreen> {
                       onTap: _busy
                           ? null
                           : () {
-                              RodinBackend.instance.haptic(1);
+                              RodinHaptics.nativeFeedback(1);
                               setState(() {
                                 _forward = true;
                                 _selected = app;
@@ -672,7 +686,7 @@ class _PerAppEditorState extends State<_PerAppEditor> {
   }
 
   void _set(String key, dynamic value) {
-    RodinBackend.instance.haptic(1);
+    RodinHaptics.nativeFeedback(1);
     setState(() {
       if (value == null) {
         _draft.remove(key);
@@ -970,7 +984,7 @@ class _PerAppEditorState extends State<_PerAppEditor> {
                   onPressed: widget.busy || !widget.serviceEnabled
                       ? null
                       : () async {
-                          RodinBackend.instance.haptic(1);
+                          RodinHaptics.nativeFeedback(1);
                           await widget.onEnableOverrides();
                         },
                   icon: const Icon(Icons.power_settings_new_rounded),
@@ -1052,7 +1066,7 @@ class _PerAppEditorState extends State<_PerAppEditor> {
                 _draft['touch'],
                 <String, String>{
                   for (final int v in _numbers('touch'))
-                    '$v': v == 0 ? 'OEM adaptive' : _rodinTouchLabel(v),
+                    '$v': v == 0 ? 'OEM adaptive' : rodinTouchLabel(v),
                 },
                 (String? v) => _set('touch', v == null ? null : int.parse(v)),
               ),
@@ -1092,7 +1106,7 @@ class _PerAppEditorState extends State<_PerAppEditor> {
                 _draft['gpu'],
                 <String, String>{
                   for (final int v in _numbers('gpu'))
-                    '$v': _rodinPerformanceLabel(v),
+                    '$v': rodinPerformanceLabel(v),
                 },
                 (String? v) => _set('gpu', v == null ? null : int.parse(v)),
               ),

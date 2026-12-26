@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rodin_essential_ui/main.dart';
+import 'package:rodin_essential_ui/features/support/support_screen.dart';
 
 void main() {
   for (final Brightness brightness in Brightness.values) {

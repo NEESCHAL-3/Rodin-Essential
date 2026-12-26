@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rodin_essential_ui/main.dart';
+import 'package:rodin_essential_ui/features/memory/subsystem_clocks_screen.dart';
 
 Map<String, dynamic> status() => <String, dynamic>{
   'error': null,

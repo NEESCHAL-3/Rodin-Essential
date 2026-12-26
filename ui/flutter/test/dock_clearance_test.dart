@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rodin_essential_ui/main.dart';
+import 'package:rodin_essential_ui/app/bottom_bar.dart';
+import 'package:rodin_essential_ui/app/rodin_screen.dart';
 
 void main() {
   for (final double inset in <double>[0, 24, 48]) {

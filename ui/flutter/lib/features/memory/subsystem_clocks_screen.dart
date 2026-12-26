@@ -1,4 +1,11 @@
-part of 'main.dart';
+import 'package:rodin_essential_ui/widgets/frequency_controls.dart';
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:rodin_essential_ui/backend/per_app_backend.dart';
+import 'package:rodin_essential_ui/interaction/haptics.dart';
+import 'package:rodin_essential_ui/interaction/interaction_settings.dart';
+import 'package:rodin_essential_ui/widgets/cards.dart';
+import 'package:rodin_essential_ui/widgets/scroll_page.dart';
 
 class SubsystemClocksScreen extends StatefulWidget {
   const SubsystemClocksScreen({required this.onBack, this.exchange, super.key});
@@ -452,7 +459,7 @@ class _SubsystemFrequencyCardState extends State<_SubsystemFrequencyCard> {
             child: Row(
               children: <Widget>[
                 Expanded(
-                  child: _CpuFrequencyMetric(
+                  child: CpuFrequencyMetric(
                     label: widget.subsystem == 'memory'
                         ? 'REPORTED CURRENT'
                         : 'CURRENT',
@@ -466,7 +473,7 @@ class _SubsystemFrequencyCardState extends State<_SubsystemFrequencyCard> {
                   color: colors.outline.withValues(alpha: 0.28),
                 ),
                 Expanded(
-                  child: _CpuFrequencyMetric(
+                  child: CpuFrequencyMetric(
                     label: 'LIVE LIMITS',
                     value:
                         '${_hz(widget.item['min_hz'])} – ${_hz(widget.item['max_hz'])}',
@@ -501,7 +508,7 @@ class _SubsystemFrequencyCardState extends State<_SubsystemFrequencyCard> {
           Row(
             children: <Widget>[
               Expanded(
-                child: _CpuModeButton(
+                child: CpuModeButton(
                   label: 'Dynamic Range',
                   icon: Icons.swap_horiz_rounded,
                   selected: !_exact,
@@ -512,7 +519,7 @@ class _SubsystemFrequencyCardState extends State<_SubsystemFrequencyCard> {
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: _CpuModeButton(
+                child: CpuModeButton(
                   label: 'Exact Lock',
                   icon: Icons.lock_rounded,
                   selected: _exact,
@@ -539,7 +546,7 @@ class _SubsystemFrequencyCardState extends State<_SubsystemFrequencyCard> {
                   ? Column(
                       key: const ValueKey('exact'),
                       children: <Widget>[
-                        _CpuRangeLabels(
+                        CpuRangeLabels(
                           leftLabel: 'LOCK TARGET',
                           leftValue: _hz(_max),
                           rightLabel: 'MIN = MAX',
@@ -578,7 +585,7 @@ class _SubsystemFrequencyCardState extends State<_SubsystemFrequencyCard> {
                   : Column(
                       key: const ValueKey('range'),
                       children: <Widget>[
-                        _CpuRangeLabels(
+                        CpuRangeLabels(
                           leftLabel: 'MINIMUM',
                           leftValue: _hz(_min),
                           rightLabel: 'MAXIMUM',

@@ -1,7 +1,21 @@
-part of 'main.dart';
+import 'package:rodin_essential_ui/backend/feature_backends.dart';
+import 'dart:ui' as ui;
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:rodin_essential_ui/backend/rodin_backend.dart';
+import 'package:rodin_essential_ui/backend/system_colors_library.dart';
+import 'package:rodin_essential_ui/system_colors_preview.dart';
+import 'package:rodin_essential_ui/appearance/appearance.dart';
+import 'package:rodin_essential_ui/interaction/haptics.dart';
+import 'package:rodin_essential_ui/interaction/interaction_settings.dart';
+import 'package:rodin_essential_ui/interaction/press_scale.dart';
+import 'package:rodin_essential_ui/widgets/cards.dart';
+import 'package:rodin_essential_ui/widgets/scroll_page.dart';
 
 class SystemColorsScreen extends StatefulWidget {
-  const SystemColorsScreen({required this.onBack, super.key});
+  const SystemColorsScreen({this.backend, required this.onBack, super.key});
+
+  final SystemColorsBackend? backend;
   final VoidCallback onBack;
 
   @override
@@ -10,7 +24,9 @@ class SystemColorsScreen extends StatefulWidget {
 
 class _SystemColorsScreenState extends State<SystemColorsScreen>
     with WidgetsBindingObserver {
-  final RodinBackend _backend = RodinBackend.instance;
+  late final SystemColorsBackend _backend =
+      widget.backend ?? RodinBackend.instance;
+
   StreamSubscription<RodinBackendSnapshot>? _subscription;
   late RodinSystemColorsState _palette;
   late RodinConnectionState _connection;

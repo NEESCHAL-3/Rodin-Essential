@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rodin_essential_ui/touch_light.dart';
-import 'package:rodin_essential_ui/main.dart';
+import 'package:rodin_essential_ui/interaction/press_scale.dart';
 
 RodinTouchLightPainter painter(WidgetTester tester) => tester
     .widgetList<CustomPaint>(find.byType(CustomPaint))

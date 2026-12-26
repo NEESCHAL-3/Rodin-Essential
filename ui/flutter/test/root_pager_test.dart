@@ -2,7 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rodin_essential_ui/page_motion.dart';
 import 'package:rodin_essential_ui/root_pager.dart';
-import 'package:rodin_essential_ui/main.dart';
+import 'package:rodin_essential_ui/app/bottom_bar.dart';
+import 'package:rodin_essential_ui/app/rodin_screen.dart';
+import 'package:rodin_essential_ui/app/rodin_shell.dart';
+import 'package:rodin_essential_ui/features/home/control_hubs_screen.dart';
+import 'package:rodin_essential_ui/features/home/home_screen.dart';
+import 'package:rodin_essential_ui/features/settings/settings_screen.dart';
+import 'package:rodin_essential_ui/features/support/support_screen.dart';
 
 void main() {
   testWidgets('settling back toward Home never crosses the adjacent layer', (
